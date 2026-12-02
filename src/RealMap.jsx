@@ -7,18 +7,18 @@ import 'leaflet/dist/leaflet.css';
 // 표시하는 격자와 위험도는 실제 농지 데이터나 행정구역 경계를 나타내지 않습니다.
 const AREAS = {
   '전체': { center: [35.507, 129.193], zoom: 10 },
-  '삼남읍': { center: [35.557, 129.117], zoom: 13 },
-  '온양읍': { center: [35.420, 129.281], zoom: 13 },
-  '범서읍': { center: [35.570, 129.234], zoom: 13 },
-  '언양읍': { center: [35.579, 129.140], zoom: 13 },
-  '온산읍': { center: [35.448, 129.326], zoom: 13 },
-  '청량읍': { center: [35.495, 129.280], zoom: 13 },
-  '웅촌면': { center: [35.460, 129.211], zoom: 13 },
-  '서생면': { center: [35.350, 129.320], zoom: 13 },
-  '상북면': { center: [35.607, 129.078], zoom: 13 },
-  '두동면': { center: [35.667, 129.205], zoom: 13 },
-  '두서면': { center: [35.654, 129.099], zoom: 13 },
-  '삼동면': { center: [35.517, 129.170], zoom: 13 },
+  '삼남읍': { center: [35.555245, 129.118293], zoom: 13 },
+  '온양읍': { center: [35.416832, 129.285761], zoom: 13 },
+  '범서읍': { center: [35.583171, 129.202979], zoom: 13 },
+  '언양읍': { center: [35.585269, 129.138296], zoom: 13 },
+  '온산읍': { center: [35.415153, 129.303569], zoom: 13 },
+  '청량읍': { center: [35.475017, 129.237712], zoom: 13 },
+  '웅촌면': { center: [35.453658, 129.222678], zoom: 13 },
+  '서생면': { center: [35.405517, 129.305982], zoom: 13 },
+  '상북면': { center: [35.608680, 129.093589], zoom: 13 },
+  '두동면': { center: [35.674717, 129.193945], zoom: 13 },
+  '두서면': { center: [35.654927, 129.101512], zoom: 13 },
+  '삼동면': { center: [35.517120, 129.164616], zoom: 13 },
 };
 
 // 정확한 행정구역 폴리곤이나 분석용 격자 데이터가 없는 상태이므로
@@ -306,9 +306,13 @@ function ClusterBubbles({parcels, onSelect}) {
     {groups.map(group => {
       const id = group.parcels.map(p => p.id).join('-');
       const featured = group.parcels.some(p => p.featured);
+      // Display the cluster at a validated member point rather than at an arbitrary average.
+      const anchor = group.parcels.reduce((best, p) =>
+        map.project([p.lat, p.lng], zoom).distanceTo(group.point) <
+        map.project([best.lat, best.lng], zoom).distanceTo(group.point) ? p : best);
       return <Marker
         key={id}
-        position={[group.lat, group.lng]}
+        position={[anchor.lat, anchor.lng]}
         icon={clusterDivIcon(group)}
         bubblingMouseEvents={false}
         eventHandlers={{click: () => handleCluster(group)}}

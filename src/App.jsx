@@ -1,31 +1,35 @@
 import { useMemo, useState } from 'react';
 import RealMap from './RealMap';
 import RoadViewDemo from './RoadViewDemo';
+import SatelliteDemo from './SatelliteDemo';
+import { getSatelliteImages } from './satelliteImages';
+import FullscreenComparison from './FullscreenComparison';
 import './App.css';
 
-// 모든 좌표·분석값은 정책연구 발표를 위한 예시이며 실제 필지나 탐지 결과가 아닙니다.
+// 좌표는 첨부 농업진흥지역 자료(2026-11, 울주군 31710) 내부의 모의 시연점입니다.
+// 읍·면 명칭은 기존 시연용 분류이며 실제 읍·면·농지·지번 및 탐지 결과는 미검증입니다.
 // 12개 읍·면 전반에 표시하는 30개 가상 후보 중 2개만 상세 시연 대상으로 구분합니다.
 const SAMPLE_PARCELS = [
-  { id: 'DEMO-SN-01', region: '삼남읍', name: '대표 사례 A', lat: 35.5580, lng: 129.1170, risk: '높음', riskKey: 'high', change: 34.8, area: 420, permit: '행정자료 미연계', complaint: '모의 민원 1건', status: '미배정', featured: true, note: '식생 감소와 토양 노출이 증가했다고 가정한 시연 사례입니다. 영상 변화는 확인 대상의 후보 신호이며 성토 여부를 의미하지 않습니다.' },
-  { id: 'DEMO-SN-02', region: '삼남읍', name: '가상 변화 후보 02', lat: 35.5520, lng: 129.1240, risk: '보통', riskKey: 'medium', change: 19.2, area: 275, permit: '행정자료 미연계', complaint: '없음', status: '점검 예정', note: '경작 활동이나 수확으로 인한 변화일 수 있는 가상 사례입니다.' },
-  { id: 'DEMO-SN-03', region: '삼남읍', name: '가상 변화 후보 03', lat: 35.5640, lng: 129.1100, risk: '낮음', riskKey: 'low', change: 8.7, area: 98, permit: '행정자료 미연계', complaint: '없음', status: '점검 완료', note: '토양 색상 변화가 소규모로 나타났다고 가정한 가상 사례입니다.' },
-  { id: 'DEMO-OY-01', region: '온양읍', name: '대표 사례 B', lat: 35.4200, lng: 129.2810, risk: '높음', riskKey: 'high', change: 41.3, area: 510, permit: '행정자료 미연계', complaint: '모의 민원 1건', status: '미배정', featured: true, note: '넓은 면적의 토지피복 변화가 나타났다고 가정한 시연 사례입니다. 위법 여부와 성토 높이는 현장조사로 확인해야 합니다.' },
-  { id: 'DEMO-OY-02', region: '온양읍', name: '가상 변화 후보 05', lat: 35.4260, lng: 129.2750, risk: '보통', riskKey: 'medium', change: 22.1, area: 305, permit: '행정자료 미연계', complaint: '없음', status: '점검 예정', note: '농지 정비와 구별이 필요한 가상 사례입니다.' },
-  { id: 'DEMO-OY-03', region: '온양읍', name: '가상 변화 후보 06', lat: 35.4120, lng: 129.2900, risk: '낮음', riskKey: 'low', change: 11.4, area: 140, permit: '행정자료 미연계', complaint: '없음', status: '미배정', note: '표면 색상 변화만 관찰되는 가상 사례입니다.' },
+  { id: 'DEMO-SN-01', region: '삼남읍', name: '대표 사례 A', lat: 35.547667, lng: 129.111569, risk: '높음', riskKey: 'high', change: 34.8, area: 420, permit: '행정자료 미연계', complaint: '모의 민원 1건', status: '미배정', featured: true, note: '식생 감소와 토양 노출이 증가했다고 가정한 시연 사례입니다. 영상 변화는 확인 대상의 후보 신호이며 성토 여부를 의미하지 않습니다.' },
+  { id: 'DEMO-SN-02', region: '삼남읍', name: '가상 변화 후보 02', lat: 35.544459, lng: 129.117170, risk: '보통', riskKey: 'medium', change: 19.2, area: 275, permit: '행정자료 미연계', complaint: '없음', status: '점검 예정', note: '경작 활동이나 수확으로 인한 변화일 수 있는 가상 사례입니다.' },
+  { id: 'DEMO-SN-03', region: '삼남읍', name: '가상 변화 후보 03', lat: 35.573609, lng: 129.126139, risk: '낮음', riskKey: 'low', change: 8.7, area: 98, permit: '행정자료 미연계', complaint: '없음', status: '점검 완료', note: '토양 색상 변화가 소규모로 나타났다고 가정한 가상 사례입니다.' },
+  { id: 'DEMO-OY-01', region: '온양읍', name: '대표 사례 B', lat: 35.418913, lng: 129.283466, risk: '높음', riskKey: 'high', change: 41.3, area: 510, permit: '행정자료 미연계', complaint: '모의 민원 1건', status: '미배정', featured: true, note: '넓은 면적의 토지피복 변화가 나타났다고 가정한 시연 사례입니다. 위법 여부와 성토 높이는 현장조사로 확인해야 합니다.' },
+  { id: 'DEMO-OY-02', region: '온양읍', name: '가상 변화 후보 05', lat: 35.417068, lng: 129.284405, risk: '보통', riskKey: 'medium', change: 22.1, area: 305, permit: '행정자료 미연계', complaint: '없음', status: '점검 예정', note: '농지 정비와 구별이 필요한 가상 사례입니다.' },
+  { id: 'DEMO-OY-03', region: '온양읍', name: '가상 변화 후보 06', lat: 35.414515, lng: 129.289411, risk: '낮음', riskKey: 'low', change: 11.4, area: 140, permit: '행정자료 미연계', complaint: '없음', status: '미배정', note: '표면 색상 변화만 관찰되는 가상 사례입니다.' },
 ];
 
-// 읍·면 인근에 임의로 분산한 시각화용 기준점 (필지 경계·지번·실제 위험 구역 아님).
+// 울주군 농업진흥지역 자료 내부의 시각화용 좌표 (읍·면 분류·실제 농지·지번 미검증).
 const EXTRA_DEMO_POINTS = [
-  ['범서읍', 35.573, 129.229, 'high'], ['범서읍', 35.553, 129.252, 'medium'], ['범서읍', 35.595, 129.221, 'low'],
-  ['언양읍', 35.580, 129.134, 'medium'], ['언양읍', 35.569, 129.152, 'high'], ['언양읍', 35.592, 129.146, 'low'],
-  ['온산읍', 35.449, 129.323, 'high'], ['온산읍', 35.430, 129.345, 'medium'], ['온산읍', 35.466, 129.311, 'low'],
-  ['청량읍', 35.496, 129.280, 'medium'], ['청량읍', 35.477, 129.294, 'high'], ['청량읍', 35.513, 129.270, 'low'],
-  ['웅촌면', 35.467, 129.209, 'medium'], ['웅촌면', 35.445, 129.229, 'high'],
-  ['서생면', 35.355, 129.318, 'high'], ['서생면', 35.330, 129.334, 'low'],
-  ['상북면', 35.606, 129.073, 'high'], ['상북면', 35.622, 129.095, 'medium'],
-  ['두동면', 35.661, 129.211, 'medium'], ['두동면', 35.680, 129.191, 'low'],
-  ['두서면', 35.648, 129.111, 'high'], ['두서면', 35.671, 129.084, 'medium'],
-  ['삼동면', 35.521, 129.176, 'high'], ['삼동면', 35.506, 129.160, 'low'],
+  ['범서읍', 35.558623, 129.189273, 'high'], ['범서읍', 35.556663, 129.188789, 'medium'], ['범서읍', 35.634228, 129.230874, 'low'],
+  ['언양읍', 35.581533, 129.133159, 'medium'], ['언양읍', 35.573936, 129.136526, 'high'], ['언양읍', 35.600337, 129.145203, 'low'],
+  ['온산읍', 35.414341, 129.306229, 'high'], ['온산읍', 35.412033, 129.309325, 'medium'], ['온산읍', 35.419085, 129.295153, 'low'],
+  ['청량읍', 35.476176, 129.237619, 'medium'], ['청량읍', 35.471858, 129.240114, 'high'], ['청량읍', 35.477018, 129.235402, 'low'],
+  ['웅촌면', 35.466742, 129.214699, 'medium'], ['웅촌면', 35.440573, 129.230656, 'high'],
+  ['서생면', 35.405165, 129.307125, 'high'], ['서생면', 35.405869, 129.304839, 'low'],
+  ['상북면', 35.601056, 129.070602, 'high'], ['상북면', 35.616303, 129.116575, 'medium'],
+  ['두동면', 35.671573, 129.208448, 'medium'], ['두동면', 35.677862, 129.179443, 'low'],
+  ['두서면', 35.638284, 129.118177, 'high'], ['두서면', 35.671569, 129.084846, 'medium'],
+  ['삼동면', 35.521213, 129.173986, 'high'], ['삼동면', 35.513027, 129.155246, 'low'],
 ];
 
 const RISK_NAMES = { high: '높음', medium: '보통', low: '낮음' };
@@ -109,24 +113,26 @@ function Landscape({ after = false }) {
 function CompareField({ parcel }) {
   const [position, setPosition] = useState(49);
   const [showMask, setShowMask] = useState(false);
+  const images = getSatelliteImages(parcel.id);
+  const isSatellite = Boolean(images);
   return (
     <div className="compare-widget">
-      <div className="compare-title-row"><strong>전·후 영상 비교 시연</strong><span className="soft-tag">가상 영상 도식</span></div>
-      <div className="compare-frame">
-        <div className="compare-base"><Landscape after={false}/></div>
-        <div className="compare-after" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}><Landscape after={true}/></div>
-        {showMask && <div className="compare-mask" style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}><svg viewBox="0 0 520 295" preserveAspectRatio="xMidYMid slice"><path d="m232 191 100 8-14 91-82-2Z" fill="#fb3b44" fillOpacity=".35" stroke="#f12f3c" strokeWidth="5" strokeDasharray="8 5"/></svg></div>}
+      <div className="compare-title-row"><strong>전·후 영상 비교 시연</strong><span className="soft-tag">{isSatellite ? 'AI 생성 모의 영상' : '가상 영상 도식'}</span></div>
+      <div className={`compare-frame${isSatellite ? ' satellite-compare-frame' : ''}`} style={images ? {aspectRatio: `${images.width}/${images.height}`} : undefined}>
+        <div className="compare-base">{isSatellite ? <img src={images.before} alt="변화 전 AI 생성 영상"/> : <Landscape after={false}/>}</div>
+        <div className="compare-after" style={{ clipPath: `inset(0 0 0 ${position}%)` }}>{isSatellite ? <img src={images.after} alt="변화 후 AI 생성 영상"/> : <Landscape after={true}/>}</div>
+        {showMask && <div className="compare-mask" style={{ clipPath: `inset(0 0 0 ${position}%)` }}>{isSatellite ? <svg viewBox={images.maskViewBox} preserveAspectRatio="none" aria-label="모의 변화영역"><path d={images.maskPath} fill="#fa3544" fillOpacity=".34" stroke="#ff4248" strokeWidth="4"/></svg> : <svg viewBox="0 0 520 295" preserveAspectRatio="xMidYMid slice"><path d="m232 191 100 8-14 91-82-2Z" fill="#fb3b44" fillOpacity=".35" stroke="#f12f3c" strokeWidth="5" strokeDasharray="8 5"/></svg>}</div>}
         <div className="compare-divider" style={{ left: `${position}%` }}><span>↔</span></div>
         <span className="compare-label before">변화 전</span><span className="compare-label after">변화 후</span>
         <input className="compare-range" type="range" min="0" max="100" value={position} onChange={e => setPosition(Number(e.target.value))} aria-label="전후 영상 비교 슬라이더" />
       </div>
       <div className="compare-actions"><span>슬라이더를 움직여 비교해 보세요</span><label className="check-control"><input type="checkbox" checked={showMask} onChange={e => setShowMask(e.target.checked)}/> 변화영역 표시</label></div>
-      <p className="sample-description">{parcel.name}의 예시 화면입니다. 실제 스카이뷰 원본이나 AI 탐지 결과가 아닙니다.</p>
+      <p className="sample-description">{parcel.name}의 예시 화면입니다. 실제 스카이뷰 원본이나 AI 탐지 결과가 아닙니다. 생성 영상 간 정밀 정합은 보장되지 않습니다.</p>
     </div>
   );
 }
 
-function ParcelDetail({ parcel, onClose, onStatusUpdate, status, onOpenGuide }) {
+function ParcelDetail({ parcel, onClose, onStatusUpdate, status, onOpenGuide, onFullscreen }) {
   const [tab, setTab] = useState('road');
   const [reportOpen, setReportOpen] = useState(false);
   return (
@@ -141,7 +147,8 @@ function ParcelDetail({ parcel, onClose, onStatusUpdate, status, onOpenGuide }) 
           <button role="tab" aria-selected={tab === 'analysis'} className={tab === 'analysis' ? 'selected' : ''} onClick={() => setTab('analysis')}><Icon name="spark" size={15}/> AI 요약</button>
           <button role="tab" aria-selected={tab === 'checklist'} className={tab === 'checklist' ? 'selected' : ''} onClick={() => setTab('checklist')}><Icon name="clipboard" size={15}/> 점검관리</button>
         </div>
-        {tab === 'road' && <RoadViewDemo parcel={parcel} onNext={() => setTab('compare')}/>}
+        <button className="action-secondary fullscreen-open" onClick={onFullscreen}>⛶ 전체화면 영상 비교</button>
+        {tab === 'road' && (getSatelliteImages(parcel.id) ? <SatelliteDemo key={parcel.id} parcel={parcel} onNext={() => setTab('compare')}/> : <RoadViewDemo key={parcel.id} parcel={parcel} onNext={() => setTab('compare')}/>)}
         {tab === 'compare' && <><CompareField key={parcel.id} parcel={parcel}/><div className="detail-data"><div><span>신고·허가 정보</span><b>{parcel.permit}</b></div><div><span>민원 이력</span><b>{parcel.complaint}</b></div></div><button className="action-primary" onClick={() => setTab('analysis')}><Icon name="spark" size={17}/> 모의 AI 분석 결과 보기 <Icon name="arrow" size={17}/></button></>}
         {tab === 'analysis' && <div className="content-panel"><div className="content-head"><Icon name="spark" size={18}/><b>사전 작성된 AI 요약 예시</b></div><p>{parcel.note}</p><ul><li>전·후영상 촬영 시점 및 동일 위치 여부 검토</li><li>신고·허가 이력과 현장 상황 대조</li><li>수확·경작·계절 변화에 따른 오탐 가능성 확인</li></ul><div className="inline-notice"><Icon name="info" size={16}/> 실제 생성형 AI를 호출하지 않은 시연 응답입니다.</div><button className="action-primary" onClick={() => {setTab('checklist');setReportOpen(true);}}><Icon name="file" size={17}/> 점검보고서 초안 보기 <Icon name="arrow" size={17}/></button></div>}
         {tab === 'checklist' && <div className="content-panel"><div className="content-head"><Icon name="clipboard" size={18}/><b>현장 확인 체크리스트</b></div><ul className="checklist"><li>영상의 촬영일과 위치 정합 여부 확인</li><li>농지개량 신고·허가 이력 조회</li><li>수확·경작 등 정상적 변화 여부 확인</li><li>필요 시 현장 방문 및 높이 측량</li></ul><div className="status-row"><span>점검 상태</span><strong>{status}</strong></div><button className="action-secondary" onClick={onStatusUpdate}><Icon name="check" size={17}/> 시연용 상태 변경</button><button className="action-primary" onClick={() => setReportOpen(v => !v)}><Icon name="file" size={17}/> {reportOpen ? '보고서 초안 닫기' : '보고서 초안 생성'} <Icon name="arrow" size={17}/></button>{reportOpen && <div className="report-draft"><span>AI 보고서 초안 · 사전 작성된 예시</span><strong>농지 변화 의심지역 현장점검 검토서</strong><p>대상: {parcel.region} {parcel.name} ({parcel.id})</p><p>관측: 토지피복 변화율 {parcel.change}%, 변화면적 추정 {parcel.area}㎡(모의 수치)</p><p>검토: 위성·항공영상 비교에서 변화가 표시되었으나 성토 및 위법 여부는 미확정.</p><p>권장: 허가·신고자료 대조 후 필요 시 현장 확인.</p><small>초안은 반드시 담당 공무원이 검토해야 합니다.</small></div>}</div>}
@@ -175,6 +182,7 @@ export default function App() {
   const [risk, setRisk] = useState('전체');
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [fullscreenId, setFullscreenId] = useState(null);
   const [baseLayer, setBaseLayer] = useState('street');
   const [mapMode, setMapMode] = useState('cluster');
   const [showGuide, setShowGuide] = useState(false);
@@ -195,8 +203,8 @@ export default function App() {
 
   function handleSelectRegion(value) { setRegion(value); setSelectedId(null); }
   function handleSelectRisk(value) { setRisk(value); setSelectedId(null); }
-  function handleSelectParcel(id) { setSelectedId(id); setShowPanel(true); }
-  function handleShowcase(id) { setRegion('전체'); setRisk('전체'); setKeyword(''); setSelectedId(id); setShowPanel(true); }
+  function handleSelectParcel(id) { setSelectedId(id); setShowPanel(true); setFullscreenId(getSatelliteImages(id) ? id : null); }
+  function handleShowcase(id) { setRegion('전체'); setRisk('전체'); setKeyword(''); handleSelectParcel(id); }
   function handleChangeStatus() {
     if (!selected) return;
     const current = statusOverrides[selected.id] || selected.status;
@@ -226,31 +234,32 @@ export default function App() {
         <div className="stat-strip"><div><span>표시 후보</span><strong>{visibleParcels.length}<small>건</small></strong></div><div><span>높은 우선순위</span><strong>{highCount}<small>건</small></strong></div><div><span>미배정</span><strong>{unassigned}<small>건</small></strong></div></div>
         <div className="panel-content">
           <label className="search-field"><Icon name="search" size={18}/><input placeholder="필지명 또는 시연 ID 검색" value={keyword} onChange={e => {setKeyword(e.target.value);setSelectedId(null);}} aria-label="필지 검색" /></label>
-          <div className="filter-caption"><Icon name="pin" size={15}/> 지역 선택</div>
+          <div className="filter-caption"><Icon name="pin" size={15}/> 지역 선택 (시연 분류)</div>
           <div className="segmented-control">{['전체','삼남읍','온양읍'].map(r => <button key={r} className={region===r ? 'active' : ''} onClick={() => handleSelectRegion(r)}>{r}</button>)}</div>
           <select className="all-region-select" value={region} onChange={e => handleSelectRegion(e.target.value)} aria-label="울주군 12개 읍면 중 지역 선택">
             {REGIONS.map(r => <option key={r} value={r}>{r === '전체' ? '울주군 전역 (전체)' : r}</option>)}
           </select>
           <div className="filter-caption"><Icon name="filter" size={15}/> 우선순위</div>
           <div className="risk-filter">{['전체','높음','보통','낮음'].map(item => <button key={item} className={risk===item ? 'active' : ''} onClick={() => handleSelectRisk(item)}>{item}</button>)}</div>
-          <div className="showcase-card"><div className="showcase-heading"><Icon name="spark" size={16}/><strong>대표 상세 시연 2곳</strong><span>ROADVIEW DEMO</span></div><p>전역 핫스팟은 30곳, 정교한 상세 기능은 아래 두 곳에서만 시연합니다.</p><div className="showcase-choices">{FEATURED_IDS.map(id => { const p = SAMPLE_PARCELS.find(item => item.id === id); return <button key={id} onClick={() => handleShowcase(id)} className={selectedId === id ? 'chosen' : ''}><span>{p.region}</span><strong>{p.name}</strong><small>현장뷰 · AI · 보고서 →</small></button>; })}</div></div>
+          <div className="showcase-card"><div className="showcase-heading"><Icon name="spark" size={16}/><strong>대표 상세 시연 2곳</strong><span>ROADVIEW DEMO</span></div><p>전역 핫스팟은 30곳, 정교한 상세 기능은 아래 두 곳에서만 시연합니다.</p><div className="showcase-choices">{FEATURED_IDS.map(id => { const p = SAMPLE_PARCELS.find(item => item.id === id); return <button key={id} onClick={() => handleShowcase(id)} className={selectedId === id ? 'chosen' : ''}><span>{p.region}</span><strong>{p.name}</strong><small>전체화면 영상 · AI · 보고서 →</small></button>; })}</div></div>
           <div className="list-title"><strong>전체 변화 후보</strong><span>{visibleParcels.length}건 · 가상 사례</span></div>
           <div className="parcel-list">{visibleParcels.map(parcel => <button key={parcel.id} className={`parcel-item ${selectedId === parcel.id ? 'selected' : ''}`} onClick={() => handleSelectParcel(parcel.id)}><span className={`parcel-marker-dot ${parcel.riskKey}`}/><span className="parcel-item-main"><strong>{parcel.region} {parcel.name} {parcel.featured && <span className="featured-mini">상세 시연</span>}</strong><small>{parcel.id} · {parcel.featured ? '전체 기능' : '기본 요약'} · {statusOverrides[parcel.id] || parcel.status}</small></span><span className="parcel-item-side"><RiskPill parcel={parcel}/><small>변화 {parcel.change}%</small></span></button>)}{visibleParcels.length===0 && <div className="no-result">조건에 해당하는 가상 필지가 없습니다.</div>}</div>
         </div>
-        <div className="left-panel-foot"><Icon name="info" size={16}/><span>전역 30개 가상 좌표의 분포입니다. 상세 시연은 대표 2곳만 제공됩니다.</span></div>
+        <div className="left-panel-foot"><Icon name="info" size={16}/><span>농업진흥지역 자료 내부의 모의 위치 30곳입니다. 읍·면 분류와 실제 농지 여부는 미검증입니다.</span></div>
       </aside>}
 
       {!selected && <div className="welcome-float"><span className="welcome-icon"><Icon name="compass" size={20}/></span><div><strong>{mapMode === 'cluster' ? '원 안의 숫자를 눌러 확대해 보세요' : '지도에서 가상 후보를 선택해 보세요'}</strong><small>30개 가상 후보 중 대표 2곳만 상세 시연을 제공합니다.</small></div></div>}
       {selected && (selected.featured
-        ? <ParcelDetail key={selected.id} parcel={selected} status={statusOverrides[selected.id] || selected.status} onStatusUpdate={handleChangeStatus} onClose={() => setSelectedId(null)} onOpenGuide={() => setShowGuide(true)}/>
+        ? <ParcelDetail key={selected.id} parcel={selected} status={statusOverrides[selected.id] || selected.status} onStatusUpdate={handleChangeStatus} onClose={() => setSelectedId(null)} onOpenGuide={() => setShowGuide(true)} onFullscreen={() => setFullscreenId(selected.id)}/>
         : <SpotSummary key={selected.id} parcel={selected} onClose={() => setSelectedId(null)} onShowcase={handleShowcase}/>
       )}
+      {selected && fullscreenId === selected.id && getSatelliteImages(selected.id) && <FullscreenComparison key={selected.id} parcel={selected} onClose={() => setFullscreenId(null)}/>}
       {mapMode === 'cluster' && !selected && <div className="cluster-legend" aria-label="원형 클러스터 사용 안내"><strong>원형 클러스터 지도 <small>DEMO</small></strong><div className="cluster-legend-rings"><span className="cluster-legend-ring red">고우선</span><span className="cluster-legend-ring pink">보통</span><span className="cluster-legend-ring blue">낮음</span></div><p><b>숫자 = 묶인 가상 후보 개수</b><br/>클릭해 확대하면 후보가 개별 표시됩니다.<br/>★ 표시에는 대표 상세 사례가 포함됩니다.</p></div>}
       
-      <div className="map-disclaimer"><Icon name="info" size={15}/> 시연 화면 · 원 안의 수는 가상 후보 개수 · 2D 영상만으로 위법 여부 판단 불가 · 스카이뷰 미연계</div>
+      <div className="map-disclaimer"><Icon name="info" size={15}/> 시연 화면 · 농업진흥지역 내 모의 위치 · 읍·면/실제 농지 미검증 · 위법 여부 판단 불가</div>
       {message && <div className="toast"><Icon name="info" size={16}/>{message}<button onClick={() => setMessage('')} aria-label="알림 닫기">×</button></div>}
 
-      {showGuide && <div className="dialog-overlay" onClick={() => setShowGuide(false)}><div className="guide-dialog" role="dialog" aria-modal="true" aria-label="발표용 시연 안내" onClick={e => e.stopPropagation()}><button className="icon-button guide-x" onClick={() => setShowGuide(false)} aria-label="닫기"><Icon name="close" size={19}/></button><span className="guide-eyebrow">2026 정책연구단 · 프로일잘러의 업무혁신</span><h2>3분 시연 순서</h2><ol><li><b>울주군 전체 지도</b>에서 12개 읍·면에 분포한 가상 원형 클러스터와 30개 후보 확인</li><li>일반 핫스팟을 눌러 <b>기본 요약</b>만 열리는 모습 시연</li><li>왼쪽 <b>대표 상세 시연</b>에서 삼남읍 또는 온양읍 선택</li><li><b>현장뷰</b> 좌우 이동 → <b>전후영상 슬라이더</b> 비교</li><li><b>모의 AI 요약</b> → 점검 체크리스트 → 보고서 초안</li></ol><div className="guide-warning"><Icon name="warning" size={18}/><span>실제 영상·허가·민원 DB, AI 모델, 울주 스카이맵·스카이뷰는 연결되지 않았습니다. 필지 위치 및 분석값은 모두 가상입니다.</span></div><button className="action-primary" onClick={() => setShowGuide(false)}>시연 시작하기 <Icon name="arrow" size={17}/></button></div></div>}
+      {showGuide && <div className="dialog-overlay" onClick={() => setShowGuide(false)}><div className="guide-dialog" role="dialog" aria-modal="true" aria-label="발표용 시연 안내" onClick={e => e.stopPropagation()}><button className="icon-button guide-x" onClick={() => setShowGuide(false)} aria-label="닫기"><Icon name="close" size={19}/></button><span className="guide-eyebrow">2026 정책연구단 · 프로일잘러의 업무혁신</span><h2>3분 시연 순서</h2><ol><li><b>울주군 전체 지도</b>에서 12개 읍·면에 분포한 가상 원형 클러스터와 30개 후보 확인</li><li>일반 핫스팟을 눌러 <b>기본 요약</b>만 열리는 모습 시연</li><li>왼쪽 <b>대표 상세 시연</b>에서 삼남읍 또는 온양읍 선택</li><li><b>현장뷰</b> 삼남읍 3단계 항공영상 또는 온양읍 좌우 이동 → <b>전후영상 슬라이더</b> 비교</li><li><b>모의 AI 요약</b> → 점검 체크리스트 → 보고서 초안</li></ol><div className="guide-warning"><Icon name="warning" size={18}/><span>실제 영상·허가·민원 DB, AI 모델, 울주 스카이맵·스카이뷰는 연결되지 않았습니다. 필지 위치 및 분석값은 모두 가상입니다.</span></div><button className="action-primary" onClick={() => setShowGuide(false)}>시연 시작하기 <Icon name="arrow" size={17}/></button></div></div>}
     </div>
   );
 }
