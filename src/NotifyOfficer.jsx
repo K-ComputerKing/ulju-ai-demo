@@ -23,13 +23,13 @@ export default function NotifyOfficer({ parcel, onClose }) {
   useEffect(() => {
     const d = panel.current; d.showModal();
     let active = true;
-    api('status').then(data => {if(active) setStatus(data);}).catch(() => {if(active) setError('로컬 카카오 API에 접속할 수 없습니다. npm run dev로 실행하세요.');});
+    api('status').then(data => {if(active) setStatus(data);}).catch(() => {if(active) setError('카카오 API 서버에 접속할 수 없습니다. 배포 및 서버 설정을 확인하세요.');});
     return () => {active=false;if(d.open)d.close();};
   }, []);
   async function refresh() {
     setBusy(true);setError('');
     try {const data=await api('status');setStatus(data);if(data.error)setError(data.error);if(!data.connected){setFriends([]);setUuid('');setConfirmed(false);}}
-    catch {setError('로컬 API에 접속할 수 없습니다. 서버 실행 상태를 확인하세요.');}
+    catch {setError('카카오 API에 접속할 수 없습니다. 서버 실행 상태를 확인하세요.');}
     finally {setBusy(false);}
   }
   function login() {
