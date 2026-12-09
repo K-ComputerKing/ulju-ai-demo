@@ -13,7 +13,7 @@ const origin = new URL(process.env.KAKAO_PUBLIC_ORIGIN);
 if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.hash || origin.username || origin.password) throw new Error('KAKAO_PUBLIC_ORIGIN must be a public HTTPS origin');
 await stat(resolve(root,'index.html'));
 const api = kakaoMiddleware(process.env);
-const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.json':'application/json; charset=utf-8','.woff2':'font/woff2'};
+const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.ico':'image/x-icon','.json':'application/json; charset=utf-8','.woff2':'font/woff2'};
 function fail(res, code) { if (!res.headersSent) res.writeHead(code, {'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}); res.end(); }
 async function staticFile(req,res) {
   if (!['GET','HEAD'].includes(req.method)) return fail(res,405);
@@ -25,9 +25,28 @@ async function staticFile(req,res) {
   try {
     const info=await stat(file);
     if (!info.isFile()) return fail(res,404);
-    res.writeHead(200,{'Content-Type':mime[extname(file)] || 'application/octet-stream','Content-Length':info.size,'Cache-Control':path.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache','X-Content-Type-Options':'nosniff'});
+    const headers = {'Content-Type':mime[extname(file)] || 'application/octet-stream','Content-Length':info.size,'Cache-Control':path.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache','X-Content-Type-Options':'nosniff'};
+    let range;
+    if (extname(file) === '.mp4') {
+      headers['Accept-Ranges'] = 'bytes';
+      if (req.headers.range && req.method === 'GET') {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        let start, end;
+        if (match && (match[1] || match[2])) {
+          start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
+          end = match[1] && match[2] ? Math.min(Number(match[2]), info.size - 1) : info.size - 1;
+        }
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= info.size) {
+          res.writeHead(416, {'Content-Range':`bytes */${info.size}`, 'Accept-Ranges':'bytes'}); return res.end();
+        }
+        range = {start,end};
+        headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
+        headers['Content-Length'] = end-start+1;
+      }
+    }
+    res.writeHead(range ? 206 : 200, headers);
     if(req.method==='HEAD')return res.end();
-    createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+    createReadStream(file, range).on('error',()=>res.destroy()).pipe(res);
   } catch {fail(res,404);}
 }
 createServer((req,res)=>{

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import './NotifyOfficer.css';
 
 async function api(path, body) {
   const response = await fetch(`/api/kakao/${path}`, body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {cache:'no-store'});
@@ -7,9 +8,9 @@ async function api(path, body) {
   return data;
 }
 
-export default function NotifyOfficer({ parcel, onClose }) {
+export default function NotifyOfficer({ parcel, onClose, initialTarget = 'self', onDelivery }) {
   const [status, setStatus] = useState(null);
-  const [target, setTarget] = useState('self');
+  const [target, setTarget] = useState(initialTarget);
   const [friends, setFriends] = useState([]);
   const [uuid, setUuid] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ export default function NotifyOfficer({ parcel, onClose }) {
   async function send() {
     if(!confirmed || sent || busy || !status?.connected || (target==='friend'&&!uuid))return;
     setBusy(true);setError('');setResult('');
-    try {await api('send',{parcelId:parcel.id,target,uuid});setSent(true);setResult('✓ 카카오 API 발송 성공 · 수신 카카오톡에서 확인하세요.');}
+    try {await api('send',{parcelId:parcel.id,target,uuid});setSent(true);setResult('✓ 카카오 API 발송 성공 · 수신 카카오톡에서 확인하세요.');onDelivery?.({mode:'actual',parcelName:`${parcel.region} ${parcel.name}`});}
     catch(e){setError(e.message);}finally{setBusy(false);}
   }
   async function disconnect() {
@@ -64,13 +65,13 @@ export default function NotifyOfficer({ parcel, onClose }) {
         {status?.connected && <button type="button" className="kakao-secondary" disabled={busy} onClick={disconnect}>로컬 연결 해제</button>}
         {target==='friend'&&<><button type="button" className="kakao-secondary" disabled={busy||!status?.connected} onClick={loadFriends}>발송 가능한 친구 조회</button><label className="notify-copy-label">수신자<select value={uuid} onChange={e=>{setUuid(e.target.value);setConfirmed(false);setSent(false);}} disabled={busy}><option value="">친구를 선택하세요</option>{friends.map(f=><option key={f.uuid} value={f.uuid}>{f.name}</option>)}</select></label><small>친구 목록 권한이 없다면 담당자 모드에서 다시 로그인하세요.</small></>}
         <div className="notify-recipient"><span>실제 수신 대상</span><strong>{recipient}</strong></div>
-        <div className="notify-chat"><div className="notify-channel"><span className="notify-avatar" aria-hidden="true">톡</span><div><strong>울주군 농지 모니터링</strong><small>기본 텍스트 메시지 내용 미리보기</small></div></div><article className="notify-bubble"><div className="notify-bubble-title">농지 변화 후보 확인 요청 · 모의</div><div className="notify-bubble-content"><p style={{whiteSpace:'pre-wrap'}}>{message}</p></div></article></div>
+        <div className="notify-chat"><div className="notify-channel"><span className="notify-avatar" aria-hidden="true">톡</span><div><strong>울주AI 불법성토 모니터링</strong><small>기본 텍스트 메시지 내용 미리보기</small></div></div><article className="notify-bubble"><div className="notify-bubble-title">농지 변화 후보 확인 요청 · 모의</div><div className="notify-bubble-content"><p style={{whiteSpace:'pre-wrap'}}>{message}</p></div></article></div>
         <p className="notify-disclaimer">실제 발송 버튼을 누르면 카카오톡 메시지가 전달됩니다. 실제 조사 결과가 아닌 가상 영상·수치입니다. {status?.link?.startsWith('http://localhost')?'로컬 링크는 휴대전화에서 홈페이지를 열 수 없습니다.':''}</p>
         <label className="roadview-highlight"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy||sent}/> 수신 대상과 모의 시연 내용 확인</label>
         {error&&<div className="kakao-error" role="alert">{error}</div>}
         {result&&<div className="notify-copy-status" role="status">{result}</div>}
         {simulated&&<div className="notify-result" role="status">모의 전송 완료 · 외부 발송 없음</div>}
-        <div className="notify-actions"><button type="button" disabled={busy} onClick={()=>setSimulated(true)}>모의 전송</button><button type="button" className="notify-send" disabled={busy||sent||!status?.connected||!confirmed||(target==='friend'&&!uuid)} onClick={send}>{busy?'처리 중…':sent?'실제 발송 성공':'카카오톡 실제 발송'}</button></div>
+        <div className="notify-actions"><button type="button" onClick={()=>{setSimulated(true);onDelivery?.({mode:'simulation',parcelName:`${parcel.region} ${parcel.name}`});}} disabled={busy||simulated}>모의 전송</button><button type="button" className="notify-send" disabled={busy||sent||!status?.connected||!confirmed||(target==='friend'&&!uuid)} onClick={send}>{busy?'처리 중…':sent?'실제 발송 성공':'카카오톡 실제 발송'}</button></div>
       </div>
     </dialog>
   );

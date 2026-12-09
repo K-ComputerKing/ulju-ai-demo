@@ -41,10 +41,20 @@ function MapMove({ region, selected }) {
   const map = useMap();
   useEffect(() => {
     const target = selected
-      ? {center: [selected.lat, selected.lng], zoom: 14}
+      ? {center: [selected.lat, selected.lng], zoom: 16}
       : (AREAS[region] || AREAS['전체']);
     map.flyTo(target.center, target.zoom, {animate: true, duration: 0.7});
   }, [map, region, selected]);
+  return null;
+}
+
+function MapResize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize({pan:false}));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
   return null;
 }
 
@@ -360,6 +370,7 @@ export default function RealMap({parcels, selected, region, onSelect, baseLayer,
   return (
     <MapContainer center={AREAS['전체'].center} zoom={10} className="gis-map" zoomControl scrollWheelZoom preferCanvas>
       <TileLayer key={satellite ? 'satellite' : 'osm'} url={tileUrl} attribution={attribution} maxZoom={19}/>
+      <MapResize/>
       <MapMove region={region} selected={selected}/>
       {mapMode === 'cluster' ? <>
         <ClusterBubbles parcels={parcels} onSelect={onSelect}/>
