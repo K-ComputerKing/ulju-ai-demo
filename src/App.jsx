@@ -11,6 +11,7 @@ import './AIWorkspace.css';
 import { interpretCommand } from './aiCommands';
 import { summarize, timeline, inspectionRoute } from './demoAnalytics';
 import AnalyticsCard from './AnalyticsCard';
+import TerrainAnalysis from './TerrainAnalysis';
 
 // 좌표는 첨부 농업진흥지역 자료(2026-11, 울주군 31710) 내부의 모의 시연점입니다.
 // 읍·면 명칭은 기존 시연용 분류이며 실제 읍·면·농지·지번 및 탐지 결과는 미검증입니다.
@@ -181,7 +182,7 @@ function SpotSummary({ parcel, onClose, onShowcase }) {
 }
 
 const SUGGESTIONS = ['울주군 불법성토 의심지역을 보여줘', '삼남읍을 보여줘', '오늘의 농지 모니터링 브리핑'];
-const EXTRA_SUGGESTIONS = ['온양읍을 보여줘','울주군 위험도별 분류','울주군 읍면별 통계 분석','삼남읍 시계열 변화 추적','삼남읍 신고·허가 정보 교차 검증','울주군 현장점검 동선 추천','울주군 농지 변화 히트맵','오늘의 농지 모니터링 브리핑'];
+const EXTRA_SUGGESTIONS = ['온양읍을 보여줘','울주군 위험도별 분류','울주군 읍면별 통계 분석','삼남읍 시계열 변화 추적','삼남읍 신고·허가 정보 교차 검증','울주군 현장점검 동선 추천','울주군 농지 변화 히트맵','오늘의 농지 모니터링 브리핑','삼남읍 고도 분석','3D 지도로 보여줘','지형 단면도를 보여줘','성토량을 추정해 줘','높이 분석 보고서를 출력해 줘'];
 const initialFilter = {region:'전체',risk:'전체',mapMode:'cluster',baseLayer:import.meta.env.VITE_VWORLD_API_KEY ? 'satellite' : 'street'};
 
 export default function App() {
@@ -200,6 +201,7 @@ export default function App() {
   const [notification,setNotification] = useState(null);
   const [fullscreen,setFullscreen] = useState(null);
   const [reportId,setReportId] = useState(null);
+  const [terrain,setTerrain] = useState(null);
   const [detailTab,setDetailTab] = useState('road');
   const [detailVersion,setDetailVersion] = useState(0);
   const [statusOverrides,setStatusOverrides] = useState({});
@@ -228,7 +230,7 @@ export default function App() {
   function reset() {
     setChatHidden(false);setChatDock('left');setChatPosition(null);
     clearTimers(); setRoute(null); setMapRevision(v=>v+1); setFilter(initialFilter); setRevealed(false); setSelectedId(null); setDetailOpen(false); setFullscreen(null);
-    setNotification(null); setReportId(null); setMessages([]); setPrompt(''); setPhase(''); setShowList(false); setMessage('');
+    setNotification(null); setReportId(null); setTerrain(null); setMessages([]); setPrompt(''); setPhase(''); setShowList(false); setMessage('');
   }
   function openParcel(id, view='side', report=false) {
     const p=SAMPLE_PARCELS.find(item=>item.id===id);
@@ -260,11 +262,17 @@ export default function App() {
     const q=text.trim();if(!q||phase||notification)return;
     const command=interpretCommand(q,{...filter,selectedId},SAMPLE_PARCELS);
     if(command.kind==='reset'){reset();return;}
-    clearTimers();setPrompt('');setDetailOpen(false);setFullscreen(null);setRoute(null);setShowList(false);
+    clearTimers();setPrompt('');setDetailOpen(false);setFullscreen(null);setTerrain(null);setRoute(null);setShowList(false);
     setMessages(old=>[...old,{role:'user',text:q}]);
     if(command.kind==='help'){addMessage(command.text);return;}
     if(command.kind==='notifyChoose'){addMessage(command.text,{notifyIds:command.ids,recipient:command.recipient});return;}
     if(command.kind==='notify'){openNotification(command.id,command.recipient);return;}
+    if(command.kind==='terrain'){
+      const p=SAMPLE_PARCELS.find(item=>item.id===command.id);if(!p)return;
+      setFilter(f=>({...f,region:p.region,risk:'전체',mapMode:'pins'}));setSelectedId(p.id);setRevealed(true);setMapRevision(v=>v+1);
+      addMessage(`${p.region} ${p.name}의 ${command.live?'VWorld 3D 지형 조회 화면':'모의 지형 높이·성토량 분석 화면'}을 엽니다. 실제 성토 높이는 과거·현재 표고 자료가 필요합니다.`,{id:p.id});
+      setTerrain({id:p.id,live:command.live,report:command.report});return;
+    }
     if(command.kind==='report'){
       const p=SAMPLE_PARCELS.find(item=>item.id===command.id);
       setFilter(f=>({...f,region:p.region,risk:'전체'}));
@@ -360,10 +368,11 @@ export default function App() {
         </section>
       </main>
       {fullscreen&&selected&&fullscreen.id===selected.id&&getSatelliteImages(selected.id)&&<FullscreenComparison key={`${selected.id}-${detailVersion}`} parcel={selected} initialMode={fullscreen.view} onClose={closeComparison} onReport={()=>{setFullscreen(null);setDetailOpen(true);setDetailTab('checklist');setDetailVersion(v=>v+1);setReportId(selected.id);}}/>}
+      {terrain&&<TerrainAnalysis key={terrain.id} parcel={SAMPLE_PARCELS.find(p=>p.id===terrain.id)} initialLive={terrain.live} initialReport={terrain.report} onClose={()=>setTerrain(null)}/>}
       {reportId&&<InspectionReport key={reportId} parcelId={reportId} onClose={()=>setReportId(null)}/>}
       {notification&&<NotifyOfficer key={notification.id} parcel={SAMPLE_PARCELS.find(p=>p.id===notification.id)} initialTarget={notification.recipient} onClose={()=>setNotification(null)} onDelivery={event=>addMessage(event.mode==='actual'?`${event.parcelName} · 카카오 API 발송 성공 응답을 받았습니다. 수신 카카오톡에서 확인하세요.`:`${event.parcelName} · 모의 전송 완료. 실제 카카오톡 메시지는 발송하지 않았습니다.`)}/>}
       {message&&<div className="toast"><Icon name="info" size={16}/>{message}<button onClick={()=>setMessage('')} aria-label="알림 닫기">×</button></div>}
-      {showGuide&&<div className="dialog-overlay" onClick={()=>setShowGuide(false)}><div className="guide-dialog" role="dialog" aria-modal="true" aria-label="시연 안내" onClick={e=>e.stopPropagation()}><button className="icon-button guide-x" onClick={()=>setShowGuide(false)} aria-label="닫기">×</button><span className="guide-eyebrow">프로일잘러의 업무 혁신 정책 연구단</span><h2>대화형 공간정보 시연</h2><ol><li>“울주군 불법성토 의심지역을 보여줘”</li><li>“필지 핀으로 보여줘” 또는 “위험도가 높은 농지를 보여줘”</li><li>“삼남읍을 보여줘” → 해당 지역 핀 표시</li><li>“울주군 읍면별 통계 분석” / “위험도별 분류”</li><li>“삼남읍 시계열 변화 추적” / “신고·허가 교차 검증”</li><li>“울주군 현장점검 동선 추천” / “농지 변화 히트맵” / “오늘의 농지 모니터링 브리핑”</li><li>“삼남읍 상세 분석” → 전후 영상 나란히 비교</li><li>“AI 분석 보여줘” 또는 03 AI 분석 버튼</li><li>“점검보고서 작성” → 점검보고서 PDF 및 인쇄</li><li>“담당자에게 카카오톡으로 보내줘” → 수신자 확인 후 실제 또는 모의 발송</li></ol><div className="guide-warning">30개 모의 후보, 대표 영상 2곳, 규칙 기반 명령 해석을 사용합니다. 실제 AI·실제 영상·신고 및 허가 DB는 연계되지 않았습니다.</div><button className="action-primary" onClick={()=>setShowGuide(false)}>시연 시작</button></div></div>}
+      {showGuide&&<div className="dialog-overlay" onClick={()=>setShowGuide(false)}><div className="guide-dialog" role="dialog" aria-modal="true" aria-label="시연 안내" onClick={e=>e.stopPropagation()}><button className="icon-button guide-x" onClick={()=>setShowGuide(false)} aria-label="닫기">×</button><span className="guide-eyebrow">프로일잘러의 업무 혁신 정책 연구단</span><h2>대화형 공간정보 시연</h2><ol><li>“울주군 불법성토 의심지역을 보여줘”</li><li>“필지 핀으로 보여줘” 또는 “위험도가 높은 농지를 보여줘”</li><li>“삼남읍을 보여줘” → 해당 지역 핀 표시</li><li>“울주군 읍면별 통계 분석” / “위험도별 분류”</li><li>“삼남읍 시계열 변화 추적” / “신고·허가 교차 검증”</li><li>“울주군 현장점검 동선 추천” / “농지 변화 히트맵” / “오늘의 농지 모니터링 브리핑”</li><li>“삼남읍 상세 분석” → 전후 영상 나란히 비교</li><li>“AI 분석 보여줘” 또는 03 AI 분석 버튼</li><li>“삼남읍 고도 분석” / “3D 지도로 보여줘” / “성토량을 추정해 줘” → 지형 분석</li><li>“점검보고서 작성” → 점검보고서 PDF 및 인쇄</li><li>“담당자에게 카카오톡으로 보내줘” → 수신자 확인 후 실제 또는 모의 발송</li></ol><div className="guide-warning">30개 모의 후보, 대표 영상 2곳, 규칙 기반 명령 해석을 사용합니다. 실제 AI·실제 영상·신고 및 허가 DB는 연계되지 않았습니다.</div><button className="action-primary" onClick={()=>setShowGuide(false)}>시연 시작</button></div></div>}
     </div>
   );
 }

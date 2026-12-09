@@ -28,6 +28,11 @@ export function interpretCommand(input, context, parcels) {
   }
   const analyticsTarget = named || (!mentioned.length && !all && selected && matching.includes(selected) ? selected : [...matching].filter(p=>p.featured).sort((a,b)=>b.change-a.change)[0]);
   const scoped = { ...filter, region: analyticsTarget?.region || region };
+  if (/고도|고저차|표고|높이|단면|성토량|3d|3차원|입체지형/.test(compact)) {
+    const target = named || (!mentioned.length && !all ? selected : null) || analyticsTarget || matching[0];
+    if (!target) return {kind:'help',text:'고도 분석할 후보를 선택해 주세요. 예: 삼남읍 고도 분석'};
+    return {kind:'terrain',id:target.id,region:target.region,risk:'전체',mapMode:'pins',baseLayer:filter.baseLayer,live:/3d|3차원|실제|브이월드|vworld/.test(compact),report:/보고서|출력|인쇄/.test(compact)};
+  }
   if (/경로|동선|방문순서|이동순서/.test(compact)) return {kind:'route', ...filter, mapMode:'pins'};
   if (/브리핑|일일업무|오늘의업무|업무현황/.test(compact)) return {kind:'briefing', ...filter, ...(!mentioned.length&&!named?{region:'전체',risk:'전체',mapMode:'cluster'}:{})};
   if (/시계열|시간순|월별변화|변화과정|변화추이|변화추세/.test(compact)) return analyticsTarget?.featured ? {kind:'timeline',id:analyticsTarget.id,...scoped,mapMode:'pins'} : {kind:'help',text:'시계열 시연은 삼남읍 A와 온양읍 B를 선택해 주세요.'};
