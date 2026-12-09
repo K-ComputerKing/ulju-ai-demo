@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircleMarker, MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -37,14 +37,19 @@ const COLOR_STOPS = [
   [1.01, 'rgba(183, 46, 56, .70)'],
 ];
 
-function MapMove({ region, selected }) {
+function MapMove({ region, selected, parcels, revision, route }) {
   const map = useMap();
   useEffect(() => {
+    // Fit actual visible demo points, not a guessed administrative boundary.
+    if (!selected && (route || region !== '전체') && parcels.length) {
+      map.flyToBounds(L.latLngBounds(parcels.map(p=>[p.lat,p.lng])), {padding:[65,65],maxZoom:15,duration:.7});
+      return;
+    }
     const target = selected
       ? {center: [selected.lat, selected.lng], zoom: 16}
       : (AREAS[region] || AREAS['전체']);
     map.flyTo(target.center, target.zoom, {animate: true, duration: 0.7});
-  }, [map, region, selected]);
+  }, [map, region, selected, parcels, revision, route]);
   return null;
 }
 
@@ -346,7 +351,7 @@ function createMarker(parcel, selected) {
   });
 }
 
-export default function RealMap({parcels, selected, region, onSelect, baseLayer, apiKey, mapMode = 'heat'}) {
+export default function RealMap({parcels, selected, region, onSelect, baseLayer, apiKey, mapMode = 'heat', route, revision}) {
   const keyAvailable = Boolean(apiKey);
   const satellite = baseLayer === 'satellite' && keyAvailable;
   const tileUrl = satellite
@@ -371,8 +376,9 @@ export default function RealMap({parcels, selected, region, onSelect, baseLayer,
     <MapContainer center={AREAS['전체'].center} zoom={10} className="gis-map" zoomControl scrollWheelZoom preferCanvas>
       <TileLayer key={satellite ? 'satellite' : 'osm'} url={tileUrl} attribution={attribution} maxZoom={19}/>
       <MapResize/>
-      <MapMove region={region} selected={selected}/>
-      {mapMode === 'cluster' ? <>
+      <MapMove region={region} selected={selected} parcels={parcels} route={route} revision={revision}/>
+      {route?.length>1&&<Polyline positions={route.map(p=>[p.lat,p.lng])} pathOptions={{color:'#41a9ff',weight:5,opacity:.9,dashArray:'9 7'}} interactive={false}/>}
+      {route ? route.map((p,i)=><Marker key={p.id} position={[p.lat,p.lng]} icon={L.divIcon({className:'demo-route-marker',html:String(i+1),iconSize:[30,30],iconAnchor:[15,15]})} eventHandlers={{click:()=>onSelect(p.id)}}><Tooltip>{i+1}. {p.region} {p.name} · 모의 점검 순서</Tooltip></Marker>) : mapMode === 'cluster' ? <>
         <ClusterBubbles parcels={parcels} onSelect={onSelect}/>
         {selected && <CircleMarker center={[selected.lat, selected.lng]} radius={8} pathOptions={{color: '#fff', weight: 3, fillColor: '#266687', fillOpacity: 0.95}} interactive={false}/>}
       </> : mapMode === 'heat' ? <>

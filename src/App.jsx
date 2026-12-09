@@ -5,9 +5,12 @@ import SatelliteDemo from './SatelliteDemo';
 import { getSatelliteImages } from './satelliteImages';
 import FullscreenComparison from './FullscreenComparison';
 import NotifyOfficer from './NotifyOfficer';
+import InspectionReport from './InspectionReport';
 import './App.css';
 import './AIWorkspace.css';
 import { interpretCommand } from './aiCommands';
+import { summarize, timeline, inspectionRoute } from './demoAnalytics';
+import AnalyticsCard from './AnalyticsCard';
 
 // 좌표는 첨부 농업진흥지역 자료(2026-11, 울주군 31710) 내부의 모의 시연점입니다.
 // 읍·면 명칭은 기존 시연용 분류이며 실제 읍·면·농지·지번 및 탐지 결과는 미검증입니다.
@@ -133,9 +136,8 @@ function CompareField({ parcel }) {
   );
 }
 
-function ParcelDetail({ parcel, onClose, onStatusUpdate, status, onOpenGuide, onFullscreen, initialTab = 'road' }) {
+function ParcelDetail({ parcel, onClose, onStatusUpdate, status, onOpenGuide, onFullscreen, onReport, initialTab = 'road' }) {
   const [tab, setTab] = useState(initialTab);
-  const [reportOpen, setReportOpen] = useState(initialTab === 'checklist');
   return (
     <aside className="detail-drawer" aria-label="가상 필지 상세정보">
       <div className="drawer-heading"><div><span className="drawer-eyebrow">★ 대표 상세 시연 · 가상 사례</span><h2>{parcel.region} {parcel.name}</h2><span className="parcel-code">{parcel.id}</span></div><button className="icon-button" onClick={onClose} aria-label="상세정보 닫기"><Icon name="close" size={20}/></button></div>
@@ -151,8 +153,8 @@ function ParcelDetail({ parcel, onClose, onStatusUpdate, status, onOpenGuide, on
         <button className="action-secondary fullscreen-open" onClick={onFullscreen}>⛶ 전체화면 영상 비교</button>
         {tab === 'road' && (getSatelliteImages(parcel.id) ? <SatelliteDemo key={parcel.id} parcel={parcel} onNext={() => setTab('compare')}/> : <RoadViewDemo key={parcel.id} parcel={parcel} onNext={() => setTab('compare')}/>)}
         {tab === 'compare' && <><CompareField key={parcel.id} parcel={parcel}/><div className="detail-data"><div><span>신고·허가 정보</span><b>{parcel.permit}</b></div><div><span>민원 이력</span><b>{parcel.complaint}</b></div></div><button className="action-primary" onClick={() => setTab('analysis')}><Icon name="spark" size={17}/> 모의 AI 분석 결과 보기 <Icon name="arrow" size={17}/></button></>}
-        {tab === 'analysis' && <div className="content-panel"><div className="content-head"><Icon name="spark" size={18}/><b>사전 작성된 AI 요약 예시</b></div><p>{parcel.note}</p><ul><li>전·후영상 촬영 시점 및 동일 위치 여부 검토</li><li>신고·허가 이력과 현장 상황 대조</li><li>수확·경작·계절 변화에 따른 오탐 가능성 확인</li></ul><div className="inline-notice"><Icon name="info" size={16}/> 실제 생성형 AI를 호출하지 않은 시연 응답입니다.</div><button className="action-primary" onClick={() => {setTab('checklist');setReportOpen(true);}}><Icon name="file" size={17}/> 점검보고서 초안 보기 <Icon name="arrow" size={17}/></button></div>}
-        {tab === 'checklist' && <div className="content-panel"><div className="content-head"><Icon name="clipboard" size={18}/><b>현장 확인 체크리스트</b></div><ul className="checklist"><li>영상의 촬영일과 위치 정합 여부 확인</li><li>농지개량 신고·허가 이력 조회</li><li>수확·경작 등 정상적 변화 여부 확인</li><li>필요 시 현장 방문 및 높이 측량</li></ul><div className="status-row"><span>점검 상태</span><strong>{status}</strong></div><button className="action-secondary" onClick={onStatusUpdate}><Icon name="check" size={17}/> 시연용 상태 변경</button><button className="action-primary" onClick={() => setReportOpen(v => !v)}><Icon name="file" size={17}/> {reportOpen ? '보고서 초안 닫기' : '보고서 초안 생성'} <Icon name="arrow" size={17}/></button>{reportOpen && <div className="report-draft"><span>AI 보고서 초안 · 사전 작성된 예시</span><strong>농지 변화 의심지역 현장점검 검토서</strong><p>대상: {parcel.region} {parcel.name} ({parcel.id})</p><p>관측: 토지피복 변화율 {parcel.change}%, 변화면적 추정 {parcel.area}㎡(모의 수치)</p><p>검토: 위성·항공영상 비교에서 변화가 표시되었으나 성토 및 위법 여부는 미확정.</p><p>권장: 허가·신고자료 대조 후 필요 시 현장 확인.</p><small>초안은 반드시 담당 공무원이 검토해야 합니다.</small></div>}</div>}
+        {tab === 'analysis' && <div className="content-panel"><div className="content-head"><Icon name="spark" size={18}/><b>사전 작성된 AI 요약 예시</b></div><p>{parcel.note}</p><ul><li>전·후영상 촬영 시점 및 동일 위치 여부 검토</li><li>신고·허가 이력과 현장 상황 대조</li><li>수확·경작·계절 변화에 따른 오탐 가능성 확인</li></ul><div className="inline-notice"><Icon name="info" size={16}/> 실제 생성형 AI를 호출하지 않은 시연 응답입니다.</div><button className="action-primary" onClick={onReport}><Icon name="file" size={17}/> 점검보고서 PDF 보기 <Icon name="arrow" size={17}/></button></div>}
+        {tab === 'checklist' && <div className="content-panel"><div className="content-head"><Icon name="clipboard" size={18}/><b>현장 확인 체크리스트</b></div><ul className="checklist"><li>영상의 촬영일과 위치 정합 여부 확인</li><li>농지개량 신고·허가 이력 조회</li><li>수확·경작 등 정상적 변화 여부 확인</li><li>필요 시 현장 방문 및 높이 측량</li></ul><div className="status-row"><span>점검 상태</span><strong>{status}</strong></div><button className="action-secondary" onClick={onStatusUpdate}><Icon name="check" size={17}/> 시연용 상태 변경</button><button className="action-primary" onClick={onReport}><Icon name="file" size={17}/> 점검보고서 PDF 보기 및 인쇄 <Icon name="arrow" size={17}/></button></div>}
         <div className="drawer-footer"><Icon name="warning" size={17}/><p><strong>주의:</strong> 2D 영상만으로 성토 높이·토사 성분·위법 여부는 확정할 수 없습니다. 최종 확인은 공무원이 수행합니다.</p></div>
         <button className="text-link" onClick={onOpenGuide}><Icon name="help" size={15}/> 시연용 기능과 실제 연계의 차이 보기</button>
       </div>
@@ -178,16 +180,20 @@ function SpotSummary({ parcel, onClose, onShowcase }) {
   );
 }
 
-const SUGGESTIONS = ['울주군 불법성토 의심지역을 보여줘', '위험도가 높은 농지를 보여줘', '삼남읍 대표 사례 상세 분석'];
-const initialFilter = {region:'전체',risk:'전체',mapMode:'cluster',baseLayer:'street'};
+const SUGGESTIONS = ['울주군 불법성토 의심지역을 보여줘', '삼남읍을 보여줘', '오늘의 농지 모니터링 브리핑'];
+const EXTRA_SUGGESTIONS = ['온양읍을 보여줘','울주군 위험도별 분류','울주군 읍면별 통계 분석','삼남읍 시계열 변화 추적','삼남읍 신고·허가 정보 교차 검증','울주군 현장점검 동선 추천','울주군 농지 변화 히트맵','오늘의 농지 모니터링 브리핑'];
+const initialFilter = {region:'전체',risk:'전체',mapMode:'cluster',baseLayer:import.meta.env.VITE_VWORLD_API_KEY ? 'satellite' : 'street'};
 
 export default function App() {
   const [filter,setFilter] = useState(initialFilter);
+  const [route,setRoute] = useState(null);
+  const [mapRevision,setMapRevision] = useState(0);
   const [revealed,setRevealed] = useState(false);
   const [selectedId,setSelectedId] = useState(null);
   const [detailOpen,setDetailOpen] = useState(false);
   const [notification,setNotification] = useState(null);
   const [fullscreen,setFullscreen] = useState(null);
+  const [reportId,setReportId] = useState(null);
   const [detailTab,setDetailTab] = useState('road');
   const [detailVersion,setDetailVersion] = useState(0);
   const [statusOverrides,setStatusOverrides] = useState({});
@@ -205,7 +211,8 @@ export default function App() {
     (filter.region === '전체' || p.region === filter.region) && (filter.risk === '전체' || p.risk === filter.risk)
   ).sort((a,b)=>priorityOrder[a.riskKey]-priorityOrder[b.riskKey]) : [], [revealed,filter.region,filter.risk]);
   const selected = SAMPLE_PARCELS.find(p=>p.id===selectedId) || null;
-  const highCount = visibleParcels.filter(p=>p.riskKey==='high').length;
+  const mapParcels = route ? route.stops : visibleParcels;
+  const highCount = mapParcels.filter(p=>p.riskKey==='high').length;
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current=[]; };
   const later = (fn,ms) => { timers.current.push(setTimeout(fn,ms)); };
   useEffect(()=>()=>{timers.current.forEach(clearTimeout);},[]);
@@ -213,14 +220,15 @@ export default function App() {
 
   function addMessage(text,extra={}) { setMessages(old=>[...old,{role:'assistant',text,...extra}]); }
   function reset() {
-    clearTimers(); setFilter(initialFilter); setRevealed(false); setSelectedId(null); setDetailOpen(false); setFullscreen(null);
-    setNotification(null); setMessages([]); setPrompt(''); setPhase(''); setShowList(false); setMessage('');
+    clearTimers(); setRoute(null); setMapRevision(v=>v+1); setFilter(initialFilter); setRevealed(false); setSelectedId(null); setDetailOpen(false); setFullscreen(null);
+    setNotification(null); setReportId(null); setMessages([]); setPrompt(''); setPhase(''); setShowList(false); setMessage('');
   }
   function openParcel(id, view='side', report=false) {
     const p=SAMPLE_PARCELS.find(item=>item.id===id);
     if(!p)return;
-    setRevealed(true);setSelectedId(id);setDetailTab(report?'checklist':'road');setDetailVersion(v=>v+1);
+    setRoute(null);setRevealed(true);setSelectedId(id);setDetailTab(report?'checklist':'road');setDetailVersion(v=>v+1);
     setDetailOpen(!p.featured || report);setFullscreen(null);
+    if(report && p.featured){setReportId(id);setPhase('');return;}
     if(p.featured && !report) {
       setPhase('대표 후보 위치로 이동 중…');
       later(()=>{setPhase('');setFullscreen({id,view});},850);
@@ -245,25 +253,45 @@ export default function App() {
     const q=text.trim();if(!q||phase||notification)return;
     const command=interpretCommand(q,{...filter,selectedId},SAMPLE_PARCELS);
     if(command.kind==='reset'){reset();return;}
-    clearTimers();setPrompt('');setDetailOpen(false);setFullscreen(null);
+    clearTimers();setPrompt('');setDetailOpen(false);setFullscreen(null);setRoute(null);setShowList(false);
     setMessages(old=>[...old,{role:'user',text:q}]);
     if(command.kind==='help'){addMessage(command.text);return;}
     if(command.kind==='notifyChoose'){addMessage(command.text,{notifyIds:command.ids,recipient:command.recipient});return;}
     if(command.kind==='notify'){openNotification(command.id,command.recipient);return;}
+    if(command.kind==='report'){
+      const p=SAMPLE_PARCELS.find(item=>item.id===command.id);
+      setFilter(f=>({...f,region:p.region,risk:'전체'}));
+      addMessage(`${p.region} ${p.name}의 현장점검 사전 검토서 PDF를 열었습니다. 상단 인쇄 버튼을 이용할 수 있습니다. 실제 조사가 아닌 모의 수치이며 담당자 확인이 필요합니다.`,{id:p.id,report:true});
+      openParcel(p.id,command.view,true);return;
+    }
     setPhase('명령 해석 중…');
     later(()=>setPhase('모의 후보 데이터 조회 중…'),360);
     later(()=>{
       const next={region:command.region,risk:command.risk,mapMode:command.mapMode,baseLayer:command.baseLayer==='satellite'&&!key?'street':command.baseLayer};
-      setFilter(next);setRevealed(true);
+      setFilter(next);setRevealed(true);setMapRevision(v=>v+1);
       if(command.baseLayer==='satellite'&&!key)setMessage('항공영상 지도는 VWorld API 키가 필요합니다. 기본지도를 유지합니다.');
-      if(command.kind==='search') {
+      if(['stats','briefing','timeline','verify','route'].includes(command.kind)) {
+        setPhase('');setSelectedId(null);
+        const found=SAMPLE_PARCELS.filter(p=>(next.region==='전체'||p.region===next.region)&&(next.risk==='전체'||p.risk===next.risk));
+        const scope=next.region==='전체'?'울주군 전역':next.region;
+        if(command.kind==='stats'||command.kind==='briefing') {
+          addMessage(`${scope}의 ${found.length}개 모의 후보를 집계했습니다. ${command.kind==='briefing'?'현재 시연 데이터와 점검 상태 기준 업무 브리핑입니다.':'위험도 및 읍·면별 분포를 확인할 수 있습니다.'}`,{analytics:{kind:command.kind,summary:summarize(found,statusOverrides)}});
+        } else if(command.kind==='route') {
+          const plan=inspectionRoute(found,statusOverrides);setRoute(plan);
+          addMessage(plan.stops.length?`${scope}의 고우선 미완료 후보 ${plan.stops.length}곳을 선정했습니다. 지도에 번호와 직선 연결 동선을 표시합니다.`:'조건에 맞는 고우선 미완료 후보가 없습니다.',{analytics:{kind:'route',route:plan}});
+        } else {
+          const p=SAMPLE_PARCELS.find(p=>p.id===command.id);setSelectedId(p.id);setFilter(f=>({...f,region:p.region,risk:'전체',mapMode:'pins'}));
+          if(command.kind==='timeline')addMessage(`${p.region} ${p.name}의 모의 시계열 변화를 표시합니다. 중간 월 수치는 시연용 가정입니다.`,{analytics:{kind:'timeline',parcel:p,series:timeline(p)}});
+          else addMessage(`${p.region} ${p.name}의 행정정보 대조 항목을 정리했습니다. 실제 신고·허가 원장 조회는 이루어지지 않았습니다.`,{analytics:{kind:'verify',parcel:p,status:statusOverrides[p.id]||p.status}});
+        }
+      } else if(command.kind==='search') {
         setSelectedId(null);setPhase('');
         const found=SAMPLE_PARCELS.filter(p=>(next.region==='전체'||p.region===next.region)&&(next.risk==='전체'||p.risk===next.risk));
-        addMessage(`${next.region==='전체'?'울주군 전역':next.region}의 시연 데이터에서 ${found.length}개 변화 후보를 조회했습니다. ${next.mapMode==='pins'?'필지 핀':'원형 클러스터'}으로 표시합니다.${command.note?' '+command.note:''}`,{summary:{total:found.length,high:found.filter(p=>p.riskKey==='high').length,regions:new Set(found.map(p=>p.region)).size},ids:found.filter(p=>p.featured).map(p=>p.id)});
+        addMessage(`${next.region==='전체'?'울주군 전역':next.region}의 시연 데이터에서 ${found.length}개 변화 후보를 조회했습니다. ${next.mapMode==='pins'?'필지 핀':next.mapMode==='heat'?'모의 위험도 보간 히트맵':'원형 클러스터'}으로 표시합니다.${next.mapMode==='heat'?' 실제 위험 확률·농지 경계가 아닙니다.':''}${command.note?' '+command.note:''}`,{summary:{total:found.length,high:found.filter(p=>p.riskKey==='high').length,regions:new Set(found.map(p=>p.region)).size},ids:found.filter(p=>p.featured).map(p=>p.id)});
       } else {
         const p=SAMPLE_PARCELS.find(p=>p.id===command.id);
-        addMessage(command.kind==='report'?`${p.region} ${p.name}의 현장점검 사전 검토서 초안을 열었습니다. 실제 조사가 아닌 모의 수치이며 담당자 확인이 필요합니다.`:`${p.region} ${p.name}의 ${p.featured?'상세 영상':'기본 요약'}을 표시합니다. ${command.note||'AI 생성 모의 영상으로 변화 징후를 비교합니다.'}`,{id:p.id});
-        openParcel(p.id,command.view,command.kind==='report');
+        addMessage(`${p.region} ${p.name}의 ${p.featured?'상세 영상':'기본 요약'}을 표시합니다. ${command.note||'AI 생성 모의 영상으로 변화 징후를 비교합니다.'}`,{id:p.id});
+        openParcel(p.id,command.view);
       }
     },960);
   }
@@ -286,22 +314,24 @@ export default function App() {
       </header>
       <main className="ai-layout">
         <div className="ai-map-stage">
-          <RealMap parcels={visibleParcels} selected={selected} region={filter.region} onSelect={selectParcel} baseLayer={filter.baseLayer} apiKey={key} mapMode={filter.mapMode}/>
-          <div className="ai-map-controls"><div className="ai-map-switch" role="group" aria-label="배경지도"><button className={filter.baseLayer==='street'?'on':''} onClick={()=>changeLayer('street')}><Icon name="map" size={16}/> 일반지도</button><button className={filter.baseLayer==='satellite'?'on':''} onClick={()=>changeLayer('satellite')}><Icon name="layers" size={16}/> 항공영상</button></div>{revealed&&<div className="ai-map-switch" role="group" aria-label="후보 표시 방식"><button className={filter.mapMode==='cluster'?'on':''} onClick={()=>setFilter(f=>({...f,mapMode:'cluster'}))}>◉ 클러스터</button><button className={filter.mapMode==='pins'?'on':''} onClick={()=>setFilter(f=>({...f,mapMode:'pins'}))}><Icon name="pin" size={15}/> 필지 핀</button></div>}</div>
-          {revealed&&<div className="ai-map-status"><span className="ai-status-dot"/><div><strong>{filter.region==='전체'?'울주군 전역':filter.region} · {visibleParcels.length}개 모의 후보</strong><small>고우선 {highCount}개 · {filter.risk==='전체'?'전체 우선순위':filter.risk}</small></div><button onClick={()=>setShowList(v=>!v)} aria-expanded={showList}>목록 {showList?'−':'+'}</button></div>}
-          {showList&&revealed&&<aside className="ai-candidates" aria-label="가상 후보 목록"><div className="ai-list-head"><b>변화 후보 {visibleParcels.length}건</b><button onClick={()=>setShowList(false)} aria-label="목록 닫기">×</button></div>{visibleParcels.map(p=><button key={p.id} onClick={()=>selectParcel(p.id)}><span className={`parcel-marker-dot ${p.riskKey}`}/><span><b>{p.region} {p.name}</b><small>{p.featured?'상세 영상 제공':p.id}</small></span><RiskPill parcel={p}/></button>)}{!visibleParcels.length&&<p>조건에 맞는 후보가 없습니다.</p>}</aside>}
-          {detailOpen&&selected&&(selected.featured?<ParcelDetail key={`${selected.id}-${detailVersion}`} parcel={selected} initialTab={detailTab} status={statusOverrides[selected.id]||selected.status} onStatusUpdate={changeStatus} onClose={()=>setDetailOpen(false)} onOpenGuide={()=>setShowGuide(true)} onFullscreen={()=>setFullscreen({id:selected.id,view:'side'})}/>:<SpotSummary key={selected.id} parcel={selected} onClose={()=>setDetailOpen(false)} onShowcase={showcase}/>)}
+          <RealMap parcels={mapParcels} route={route?.stops} revision={mapRevision} selected={selected} region={filter.region} onSelect={selectParcel} baseLayer={filter.baseLayer} apiKey={key} mapMode={filter.mapMode}/>
+          <div className="ai-map-controls"><div className="ai-map-switch" role="group" aria-label="배경지도"><button className={filter.baseLayer==='street'?'on':''} onClick={()=>changeLayer('street')}><Icon name="map" size={16}/> 일반지도</button><button className={filter.baseLayer==='satellite'?'on':''} onClick={()=>changeLayer('satellite')}><Icon name="layers" size={16}/> 항공영상</button></div>{revealed&&<div className="ai-map-switch" role="group" aria-label="후보 표시 방식"><button className={filter.mapMode==='cluster'?'on':''} onClick={()=>{setRoute(null);setFilter(f=>({...f,mapMode:'cluster'}));}}>◉ 클러스터</button><button className={filter.mapMode==='pins'?'on':''} onClick={()=>{setRoute(null);setFilter(f=>({...f,mapMode:'pins'}));}}><Icon name="pin" size={15}/> 필지 핀</button><button className={filter.mapMode==='heat'?'on':''} onClick={()=>{setRoute(null);setFilter(f=>({...f,mapMode:'heat'}));}}>히트맵</button></div>}</div>
+          {revealed&&<div className="ai-map-status"><span className="ai-status-dot"/><div><strong>{filter.region==='전체'?'울주군 전역':filter.region} · {mapParcels.length}개 모의 후보</strong><small>고우선 {highCount}개 · {route?'모의 직선 동선':filter.risk==='전체'?'전체 우선순위':filter.risk}</small></div><button onClick={()=>setShowList(v=>!v)} aria-expanded={showList}>목록 {showList?'−':'+'}</button></div>}
+          {showList&&revealed&&<aside className="ai-candidates" aria-label="가상 후보 목록"><div className="ai-list-head"><b>변화 후보 {mapParcels.length}건</b><button onClick={()=>setShowList(false)} aria-label="목록 닫기">×</button></div>{mapParcels.map(p=><button key={p.id} onClick={()=>selectParcel(p.id)}><span className={`parcel-marker-dot ${p.riskKey}`}/><span><b>{p.region} {p.name}</b><small>{p.featured?'상세 영상 제공':p.id}</small></span><RiskPill parcel={p}/></button>)}{!mapParcels.length&&<p>조건에 맞는 후보가 없습니다.</p>}</aside>}
+          {detailOpen&&selected&&(selected.featured?<ParcelDetail key={`${selected.id}-${detailVersion}`} parcel={selected} initialTab={detailTab} status={statusOverrides[selected.id]||selected.status} onStatusUpdate={changeStatus} onClose={()=>setDetailOpen(false)} onOpenGuide={()=>setShowGuide(true)} onFullscreen={()=>setFullscreen({id:selected.id,view:'side'})} onReport={()=>setReportId(selected.id)}/>:<SpotSummary key={selected.id} parcel={selected} onClose={()=>setDetailOpen(false)} onShowcase={showcase}/>)}
+          {revealed&&filter.mapMode==='heat'&&<div className="ai-heat-legend"><b>모의 위험도 보간</b><i/><span><small>낮음</small><small>높음</small></span><small>실제 농지·위법 확률 아님</small></div>}
           <div className="ai-map-disclaimer">지도 위치·읍면 분류 미검증 · 영상·수치 및 변화 탐지 모두 모의 시연</div>
         </div>
         <section className={`ai-chat${active?' ai-chat-active':''}`} aria-label="AI 공간정보 대화">
-          {!active?<div className="ai-intro"><span className="ai-intro-icon"><Icon name="spark" size={30}/></span><h1>어떤 농지를 분석할까요?</h1><p>질문하면, 분석하고, 지도에 답합니다.</p><small>정책연구용 규칙 기반 모의 시연 · 실제 AI 모델 미연동</small></div>:<><div className="ai-chat-heading"><Icon name="spark" size={20}/><div><strong>울주AI 분석 비서</strong><small>시연용 명령 처리 · 울주군</small></div></div><div className="ai-conversation" role="log" aria-label="대화 내역" aria-live="polite">{messages.map((m,i)=><article key={i} className={`ai-msg ai-msg-${m.role}`}>{m.role==='assistant'&&<div className="ai-msg-label"><Icon name="spark" size={15}/> 울주AI <span>모의 응답</span></div>}<p>{m.text}</p>{m.summary&&<div className="ai-result-grid">{[['후보',m.summary.total],['고우선',m.summary.high],['읍·면',m.summary.regions]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>}{m.ids?.map(id=>{const p=SAMPLE_PARCELS.find(x=>x.id===id);return <button className="ai-result-link" key={id} disabled={!!phase} onClick={()=>submit(`${p.region} ${p.name} 상세 분석`)}><Icon name="image" size={16}/>{p.region} {p.name}<span>→</span></button>;})}{m.notifyIds?.map(id=>{const p=SAMPLE_PARCELS.find(x=>x.id===id);return <button className="ai-result-link ai-kakao-link" key={id} disabled={!!phase||!!notification} onClick={()=>submit(`${p.region} ${p.name} ${m.recipient==='self'?'나에게':'담당자에게'} 카카오톡으로 보내줘`)}><span className="ai-talk-icon">톡</span>{p.region} {p.name} 전송<span>→</span></button>;})}{m.id&&<button className="ai-result-link" disabled={!!phase} onClick={()=>selectParcel(m.id)}><Icon name="pin" size={16}/> 후보 다시 열기<span>→</span></button>}</article>)}{phase&&<div className="ai-working" role="status"><span className="ai-spinner"/>{phase}</div>}<div ref={chatEnd}/></div></>}
-          <div className="ai-composer-area"><div className="ai-suggestions">{(active?['필지 핀으로 보여줘','삼남읍 상세 분석','AI 분석 보여줘','점검보고서 작성','담당자에게 카카오톡으로 보내줘']:SUGGESTIONS).map(q=><button key={q} className={q.includes('카카오톡')?'ai-kakao-suggestion':undefined} disabled={!!phase||!!notification} onClick={()=>submit(q)}>{q}<span>↗</span></button>)}</div><form className="ai-composer" onSubmit={e=>{e.preventDefault();submit(prompt);}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="울주군 농지에 대해 질문하세요" aria-label="AI에게 질문" maxLength={300}/><button type="submit" disabled={!prompt.trim()||!!phase} aria-label="질문 전송">↑</button></form><div className="ai-composer-caption"> <Icon name="map" size={13}/> 공간정보 시연 모드 <span>실제 위법 판정 아님</span></div></div>
+          {!active?<div className="ai-intro"><span className="ai-intro-icon"><Icon name="spark" size={30}/></span><h1>어떤 농지를 분석할까요?</h1><p>질문하면, 분석하고, 지도에 답합니다.</p><small>정책연구용 규칙 기반 모의 시연 · 실제 AI 모델 미연동</small></div>:<><div className="ai-chat-heading"><Icon name="spark" size={20}/><div><strong>울주AI 분석 비서</strong><small>시연용 명령 처리 · 울주군</small></div></div><div className="ai-conversation" role="log" aria-label="대화 내역" aria-live="polite">{messages.map((m,i)=><article key={i} className={`ai-msg ai-msg-${m.role}`}>{m.role==='assistant'&&<div className="ai-msg-label"><Icon name="spark" size={15}/> 울주AI <span>모의 응답</span></div>}<p>{m.text}</p>{m.analytics&&<AnalyticsCard data={m.analytics} onCommand={submit} disabled={!!phase||!!notification}/>} {m.summary&&<div className="ai-result-grid">{[['후보',m.summary.total],['고우선',m.summary.high],['읍·면',m.summary.regions]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>}{m.ids?.map(id=>{const p=SAMPLE_PARCELS.find(x=>x.id===id);return <button className="ai-result-link" key={id} disabled={!!phase} onClick={()=>submit(`${p.region} ${p.name} 상세 분석`)}><Icon name="image" size={16}/>{p.region} {p.name}<span>→</span></button>;})}{m.notifyIds?.map(id=>{const p=SAMPLE_PARCELS.find(x=>x.id===id);return <button className="ai-result-link ai-kakao-link" key={id} disabled={!!phase||!!notification} onClick={()=>submit(`${p.region} ${p.name} ${m.recipient==='self'?'나에게':'담당자에게'} 카카오톡으로 보내줘`)}><span className="ai-talk-icon">톡</span>{p.region} {p.name} 전송<span>→</span></button>;})}{m.report&&m.id&&<button className="ai-result-link" onClick={()=>setReportId(m.id)}><Icon name="file" size={16}/> PDF 다시 열기 · 인쇄<span>→</span></button>}{m.id&&<button className="ai-result-link" disabled={!!phase} onClick={()=>selectParcel(m.id)}><Icon name="pin" size={16}/> 후보 다시 열기<span>→</span></button>}</article>)}{phase&&<div className="ai-working" role="status"><span className="ai-spinner"/>{phase}</div>}<div ref={chatEnd}/></div></>}
+          <div className="ai-composer-area"><div className="ai-suggestions">{(active?['필지 핀으로 보여줘','삼남읍 상세 분석','AI 분석 보여줘','점검보고서 작성','담당자에게 카카오톡으로 보내줘']:SUGGESTIONS).map(q=><button key={q} className={q.includes('카카오톡')?'ai-kakao-suggestion':undefined} disabled={!!phase||!!notification} onClick={()=>submit(q)}>{q}<span>↗</span></button>)}</div><details className="ai-extra-suggestions"><summary>추가 분석 명령</summary><div className="ai-suggestions">{EXTRA_SUGGESTIONS.map(q=><button key={q} disabled={!!phase||!!notification} onClick={()=>submit(q)}>{q}<span>↗</span></button>)}</div></details><form className="ai-composer" onSubmit={e=>{e.preventDefault();submit(prompt);}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="울주군 농지에 대해 질문하세요" aria-label="AI에게 질문" maxLength={300}/><button type="submit" disabled={!prompt.trim()||!!phase} aria-label="질문 전송">↑</button></form><div className="ai-composer-caption"> <Icon name="map" size={13}/> 공간정보 시연 모드 <span>실제 위법 판정 아님</span></div></div>
         </section>
       </main>
-      {fullscreen&&selected&&fullscreen.id===selected.id&&getSatelliteImages(selected.id)&&<FullscreenComparison key={`${selected.id}-${detailVersion}`} parcel={selected} initialMode={fullscreen.view} onClose={closeComparison}/>}
+      {fullscreen&&selected&&fullscreen.id===selected.id&&getSatelliteImages(selected.id)&&<FullscreenComparison key={`${selected.id}-${detailVersion}`} parcel={selected} initialMode={fullscreen.view} onClose={closeComparison} onReport={()=>{setFullscreen(null);setDetailOpen(true);setDetailTab('checklist');setDetailVersion(v=>v+1);setReportId(selected.id);}}/>}
+      {reportId&&<InspectionReport key={reportId} parcelId={reportId} onClose={()=>setReportId(null)}/>}
       {notification&&<NotifyOfficer key={notification.id} parcel={SAMPLE_PARCELS.find(p=>p.id===notification.id)} initialTarget={notification.recipient} onClose={()=>setNotification(null)} onDelivery={event=>addMessage(event.mode==='actual'?`${event.parcelName} · 카카오 API 발송 성공 응답을 받았습니다. 수신 카카오톡에서 확인하세요.`:`${event.parcelName} · 모의 전송 완료. 실제 카카오톡 메시지는 발송하지 않았습니다.`)}/>}
       {message&&<div className="toast"><Icon name="info" size={16}/>{message}<button onClick={()=>setMessage('')} aria-label="알림 닫기">×</button></div>}
-      {showGuide&&<div className="dialog-overlay" onClick={()=>setShowGuide(false)}><div className="guide-dialog" role="dialog" aria-modal="true" aria-label="시연 안내" onClick={e=>e.stopPropagation()}><button className="icon-button guide-x" onClick={()=>setShowGuide(false)} aria-label="닫기">×</button><span className="guide-eyebrow">프로일잘러의 업무 혁신 정책 연구단</span><h2>대화형 공간정보 시연</h2><ol><li>“울주군 불법성토 의심지역을 보여줘”</li><li>“필지 핀으로 보여줘” 또는 “위험도가 높은 농지를 보여줘”</li><li>“삼남읍 상세 분석” → 전후 영상 나란히 비교</li><li>“AI 분석 보여줘” 또는 03 AI 분석 버튼</li><li>“점검보고서 작성” → 현장점검 초안</li><li>“담당자에게 카카오톡으로 보내줘” → 수신자 확인 후 실제 또는 모의 발송</li></ol><div className="guide-warning">30개 모의 후보, 대표 영상 2곳, 규칙 기반 명령 해석을 사용합니다. 실제 AI·실제 영상·신고 및 허가 DB는 연계되지 않았습니다.</div><button className="action-primary" onClick={()=>setShowGuide(false)}>시연 시작</button></div></div>}
+      {showGuide&&<div className="dialog-overlay" onClick={()=>setShowGuide(false)}><div className="guide-dialog" role="dialog" aria-modal="true" aria-label="시연 안내" onClick={e=>e.stopPropagation()}><button className="icon-button guide-x" onClick={()=>setShowGuide(false)} aria-label="닫기">×</button><span className="guide-eyebrow">프로일잘러의 업무 혁신 정책 연구단</span><h2>대화형 공간정보 시연</h2><ol><li>“울주군 불법성토 의심지역을 보여줘”</li><li>“필지 핀으로 보여줘” 또는 “위험도가 높은 농지를 보여줘”</li><li>“삼남읍을 보여줘” → 해당 지역 핀 표시</li><li>“울주군 읍면별 통계 분석” / “위험도별 분류”</li><li>“삼남읍 시계열 변화 추적” / “신고·허가 교차 검증”</li><li>“울주군 현장점검 동선 추천” / “농지 변화 히트맵” / “오늘의 농지 모니터링 브리핑”</li><li>“삼남읍 상세 분석” → 전후 영상 나란히 비교</li><li>“AI 분석 보여줘” 또는 03 AI 분석 버튼</li><li>“점검보고서 작성” → 점검보고서 PDF 및 인쇄</li><li>“담당자에게 카카오톡으로 보내줘” → 수신자 확인 후 실제 또는 모의 발송</li></ol><div className="guide-warning">30개 모의 후보, 대표 영상 2곳, 규칙 기반 명령 해석을 사용합니다. 실제 AI·실제 영상·신고 및 허가 DB는 연계되지 않았습니다.</div><button className="action-primary" onClick={()=>setShowGuide(false)}>시연 시작</button></div></div>}
     </div>
   );
 }

@@ -14,7 +14,7 @@ const MODES = [
   { key: 'analysis', label: '03 AI 분석', detail: '가상의 변화 의심 영역을 시각적으로 강조한 예시입니다.' },
 ];
 
-export default function FullscreenComparison({ parcel, onClose, initialMode = 'side' }) {
+export default function FullscreenComparison({ parcel, onClose, onReport, initialMode = 'side' }) {
   const dialogRef = useRef(null);
   const [mode, setMode] = useState(initialMode);
   const [position, setPosition] = useState(50);
@@ -97,6 +97,7 @@ export default function FullscreenComparison({ parcel, onClose, initialMode = 's
           <div className="fs-metrics"><div><span>모의 변화율</span><strong>{parcel.change}<small>%</small></strong></div><div><span>모의 변화면적</span><strong>{parcel.area}<small>㎡</small></strong></div></div>
           <div className="fs-notice"><strong>시연용 자료</strong><p>AI 생성 영상 및 가정 수치입니다. 실제 농지 오염·성토·위법 여부 또는 분석 결과를 나타내지 않습니다. 정밀 영상 정합과 실측 면적 산출은 미구현입니다.</p></div>
           {SHOW_KAKAO_NOTIFICATION && <button type="button" className="notify-launch" onClick={() => setNotifyOpen(true)}><span aria-hidden="true">●</span> 담당자에게 전송 <small>REST API</small></button>}
+          {onReport && <button type="button" className="fs-return" style={{marginTop:0}} onClick={onReport}>점검보고서 PDF 보기 · 인쇄</button>}
           <button type="button" className="fs-return" onClick={onClose}>상세정보 및 점검관리로 이동 →</button>
         </aside>
       </div>
