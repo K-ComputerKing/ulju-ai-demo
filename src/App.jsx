@@ -186,6 +186,12 @@ const initialFilter = {region:'전체',risk:'전체',mapMode:'cluster',baseLayer
 
 export default function App() {
   const [filter,setFilter] = useState(initialFilter);
+  const [chatHidden,setChatHidden] = useState(false);
+  const [chatDock,setChatDock] = useState('left');
+  const [chatPosition,setChatPosition] = useState(null);
+  const layoutRef = useRef(null);
+  const chatRef = useRef(null);
+  const dragRef = useRef(null);
   const [route,setRoute] = useState(null);
   const [mapRevision,setMapRevision] = useState(0);
   const [revealed,setRevealed] = useState(false);
@@ -216,10 +222,11 @@ export default function App() {
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current=[]; };
   const later = (fn,ms) => { timers.current.push(setTimeout(fn,ms)); };
   useEffect(()=>()=>{timers.current.forEach(clearTimeout);},[]);
-  useEffect(()=>{chatEnd.current?.scrollIntoView({block:'nearest',behavior:'smooth'});},[messages,phase]);
+  useEffect(()=>{chatEnd.current?.scrollIntoView({block:'nearest',behavior:'smooth'});},[messages,phase,chatHidden]);
 
   function addMessage(text,extra={}) { setMessages(old=>[...old,{role:'assistant',text,...extra}]); }
   function reset() {
+    setChatHidden(false);setChatDock('left');setChatPosition(null);
     clearTimers(); setRoute(null); setMapRevision(v=>v+1); setFilter(initialFilter); setRevealed(false); setSelectedId(null); setDetailOpen(false); setFullscreen(null);
     setNotification(null); setReportId(null); setMessages([]); setPrompt(''); setPhase(''); setShowList(false); setMessage('');
   }
@@ -295,6 +302,27 @@ export default function App() {
       }
     },960);
   }
+  // Fractional positions stay within the available workspace when the viewport changes.
+  function startChatDrag(event) {
+    if(active || event.button!==0 || !layoutRef.current || !chatRef.current)return;
+    const panel=chatRef.current.getBoundingClientRect();
+    dragRef.current={id:event.pointerId,dx:event.clientX-panel.left,dy:event.clientY-panel.top};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveChatDrag(event) {
+    const drag=dragRef.current;
+    if(!drag || drag.id!==event.pointerId || active || !layoutRef.current || !chatRef.current)return;
+    const layout=layoutRef.current.getBoundingClientRect(), panel=chatRef.current.getBoundingClientRect();
+    const fit=(value,space)=>space>0?Math.min(1,Math.max(0,value/space)):.5;
+    setChatPosition({x:fit(event.clientX-layout.left-drag.dx-8,layout.width-panel.width-16),y:fit(event.clientY-layout.top-drag.dy-8,layout.height-panel.height-16)});
+  }
+  function stopChatDrag(event) {if(dragRef.current?.id===event.pointerId)dragRef.current=null;}
+  function moveChatByKey(event) {
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
+    event.preventDefault();
+    const delta={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[event.key];
+    setChatPosition(old=>({x:Math.max(0,Math.min(1,(old?.x??.5)+delta[0])),y:Math.max(0,Math.min(1,(old?.y??1)+delta[1]))}));
+  }
   function changeStatus() {
     if(!selected)return;
     const current=statusOverrides[selected.id]||selected.status;
@@ -307,12 +335,12 @@ export default function App() {
   }
   function closeComparison(){setFullscreen(null);setDetailOpen(true);}
   return (
-    <div className={`fullscreen-app ai-workspace${active?' ai-active':''}`}>
+    <div className={`fullscreen-app ai-workspace${active?' ai-active':''}${chatHidden?' ai-chat-hidden':''}${chatDock==='right'?' ai-dock-right':''}`}>
       <header className="ai-header">
         <div className="ai-brand"><div className="ai-logo"><Icon name="spark" size={26}/></div><div><strong>울주<em>AI</em> 불법성토 모니터링</strong><small>프로일잘러의 업무 혁신 정책 연구단</small></div></div>
-        <div className="ai-header-actions"><span className="ai-demo-tag">DEMO · 모의 분석</span><button onClick={()=>setShowGuide(true)}><Icon name="help" size={16}/> 시연 안내</button><button onClick={reset}><Icon name="spark" size={16}/> 새 대화</button></div>
+        <div className="ai-header-actions"><span className="ai-demo-tag">DEMO · 모의 분석</span><button onClick={()=>setShowGuide(true)}><Icon name="help" size={16}/> 시연 안내</button><button className="ai-chat-toggle" type="button" onClick={()=>setChatHidden(v=>!v)} aria-expanded={!chatHidden} aria-controls="ulju-chat-panel" title={chatHidden?'AI 채팅 열기':'AI 채팅 숨기기'}><Icon name="spark" size={16}/> {chatHidden?'채팅 열기':'채팅 숨기기'}</button><button onClick={reset}><Icon name="spark" size={16}/> 새 대화</button></div>
       </header>
-      <main className="ai-layout">
+      <main className="ai-layout" ref={layoutRef}>
         <div className="ai-map-stage">
           <RealMap parcels={mapParcels} route={route?.stops} revision={mapRevision} selected={selected} region={filter.region} onSelect={selectParcel} baseLayer={filter.baseLayer} apiKey={key} mapMode={filter.mapMode}/>
           <div className="ai-map-controls"><div className="ai-map-switch" role="group" aria-label="배경지도"><button className={filter.baseLayer==='street'?'on':''} onClick={()=>changeLayer('street')}><Icon name="map" size={16}/> 일반지도</button><button className={filter.baseLayer==='satellite'?'on':''} onClick={()=>changeLayer('satellite')}><Icon name="layers" size={16}/> 항공영상</button></div>{revealed&&<div className="ai-map-switch" role="group" aria-label="후보 표시 방식"><button className={filter.mapMode==='cluster'?'on':''} onClick={()=>{setRoute(null);setFilter(f=>({...f,mapMode:'cluster'}));}}>◉ 클러스터</button><button className={filter.mapMode==='pins'?'on':''} onClick={()=>{setRoute(null);setFilter(f=>({...f,mapMode:'pins'}));}}><Icon name="pin" size={15}/> 필지 핀</button><button className={filter.mapMode==='heat'?'on':''} onClick={()=>{setRoute(null);setFilter(f=>({...f,mapMode:'heat'}));}}>히트맵</button></div>}</div>
@@ -322,7 +350,11 @@ export default function App() {
           {revealed&&filter.mapMode==='heat'&&<div className="ai-heat-legend"><b>모의 위험도 보간</b><i/><span><small>낮음</small><small>높음</small></span><small>실제 농지·위법 확률 아님</small></div>}
           <div className="ai-map-disclaimer">지도 위치·읍면 분류 미검증 · 영상·수치 및 변화 탐지 모두 모의 시연</div>
         </div>
-        <section className={`ai-chat${active?' ai-chat-active':''}`} aria-label="AI 공간정보 대화">
+        <section id="ulju-chat-panel" ref={chatRef} hidden={chatHidden} className={`ai-chat${active?' ai-chat-active':''}${!active&&chatPosition?' ai-chat-moved':''}`} style={!active&&chatPosition?{'--chat-x':chatPosition.x,'--chat-y':chatPosition.y}:undefined} aria-label="AI 공간정보 대화">
+          <div className="ai-chat-tools">
+            {!active?<><button className="ai-chat-grip" type="button" onPointerDown={startChatDrag} onPointerMove={moveChatDrag} onPointerUp={stopChatDrag} onPointerCancel={stopChatDrag} onLostPointerCapture={stopChatDrag} onKeyDown={moveChatByKey} aria-label="채팅창 이동: 드래그 또는 방향키" title="드래그 또는 방향키로 이동"><span aria-hidden="true">⠿</span> 창 이동</button><button type="button" onClick={()=>setChatPosition(null)} title="기본 위치 복원">기본 위치</button></>:<button className="ai-dock-toggle" type="button" onClick={()=>setChatDock(v=>v==='left'?'right':'left')} title="채팅 패널 위치 변경">{chatDock==='left'?'오른쪽으로 →':'← 왼쪽으로'}</button>}
+            <button className="ai-chat-minimize" type="button" onClick={()=>setChatHidden(true)} aria-label="AI 채팅 숨기기" title="지도만 보기">− 숨기기</button>
+          </div>
           {!active?<div className="ai-intro"><span className="ai-intro-icon"><Icon name="spark" size={30}/></span><h1>어떤 농지를 분석할까요?</h1><p>질문하면, 분석하고, 지도에 답합니다.</p><small>정책연구용 규칙 기반 모의 시연 · 실제 AI 모델 미연동</small></div>:<><div className="ai-chat-heading"><Icon name="spark" size={20}/><div><strong>울주AI 분석 비서</strong><small>시연용 명령 처리 · 울주군</small></div></div><div className="ai-conversation" role="log" aria-label="대화 내역" aria-live="polite">{messages.map((m,i)=><article key={i} className={`ai-msg ai-msg-${m.role}`}>{m.role==='assistant'&&<div className="ai-msg-label"><Icon name="spark" size={15}/> 울주AI <span>모의 응답</span></div>}<p>{m.text}</p>{m.analytics&&<AnalyticsCard data={m.analytics} onCommand={submit} disabled={!!phase||!!notification}/>} {m.summary&&<div className="ai-result-grid">{[['후보',m.summary.total],['고우선',m.summary.high],['읍·면',m.summary.regions]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>}{m.ids?.map(id=>{const p=SAMPLE_PARCELS.find(x=>x.id===id);return <button className="ai-result-link" key={id} disabled={!!phase} onClick={()=>submit(`${p.region} ${p.name} 상세 분석`)}><Icon name="image" size={16}/>{p.region} {p.name}<span>→</span></button>;})}{m.notifyIds?.map(id=>{const p=SAMPLE_PARCELS.find(x=>x.id===id);return <button className="ai-result-link ai-kakao-link" key={id} disabled={!!phase||!!notification} onClick={()=>submit(`${p.region} ${p.name} ${m.recipient==='self'?'나에게':'담당자에게'} 카카오톡으로 보내줘`)}><span className="ai-talk-icon">톡</span>{p.region} {p.name} 전송<span>→</span></button>;})}{m.report&&m.id&&<button className="ai-result-link" onClick={()=>setReportId(m.id)}><Icon name="file" size={16}/> PDF 다시 열기 · 인쇄<span>→</span></button>}{m.id&&<button className="ai-result-link" disabled={!!phase} onClick={()=>selectParcel(m.id)}><Icon name="pin" size={16}/> 후보 다시 열기<span>→</span></button>}</article>)}{phase&&<div className="ai-working" role="status"><span className="ai-spinner"/>{phase}</div>}<div ref={chatEnd}/></div></>}
           <div className="ai-composer-area"><div className="ai-suggestions">{(active?['필지 핀으로 보여줘','삼남읍 상세 분석','AI 분석 보여줘','점검보고서 작성','담당자에게 카카오톡으로 보내줘']:SUGGESTIONS).map(q=><button key={q} className={q.includes('카카오톡')?'ai-kakao-suggestion':undefined} disabled={!!phase||!!notification} onClick={()=>submit(q)}>{q}<span>↗</span></button>)}</div><details className="ai-extra-suggestions"><summary>추가 분석 명령</summary><div className="ai-suggestions">{EXTRA_SUGGESTIONS.map(q=><button key={q} disabled={!!phase||!!notification} onClick={()=>submit(q)}>{q}<span>↗</span></button>)}</div></details><form className="ai-composer" onSubmit={e=>{e.preventDefault();submit(prompt);}}><input value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="울주군 농지에 대해 질문하세요" aria-label="AI에게 질문" maxLength={300}/><button type="submit" disabled={!prompt.trim()||!!phase} aria-label="질문 전송">↑</button></form><div className="ai-composer-caption"> <Icon name="map" size={13}/> 공간정보 시연 모드 <span>실제 위법 판정 아님</span></div></div>
         </section>
