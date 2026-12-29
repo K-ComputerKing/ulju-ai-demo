@@ -1,3 +1,4 @@
+import {analysis} from "./analysis.mjs";
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -50,5 +51,6 @@ async function staticFile(req,res) {
   } catch {fail(res,404);}
 }
 createServer((req,res)=>{
+  if(req.url==="/api/analysis/detect") return analysis(req,res);
   Promise.resolve(api(req,res,()=>staticFile(req,res))).catch(()=>fail(res,500));
 }).listen(port,'0.0.0.0',()=>console.log(`Ulju demo listening on ${port}`));

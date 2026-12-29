@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 *.bak
+
+__pycache__/
+*.pyc
+.venv/
+.env
