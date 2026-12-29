@@ -1,3 +1,4 @@
+import ChangeLab from "./ChangeLab";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RealMap from './RealMap';
 import RoadViewDemo from './RoadViewDemo';
@@ -346,7 +347,7 @@ export default function App() {
     <div className={`fullscreen-app ai-workspace${active?' ai-active':''}${chatHidden?' ai-chat-hidden':''}${chatDock==='right'?' ai-dock-right':''}`}>
       <header className="ai-header">
         <div className="ai-brand"><div className="ai-logo"><Icon name="spark" size={26}/></div><div><strong>울주<em>AI</em> 불법성토 모니터링</strong><small>프로일잘러의 업무 혁신 정책 연구단</small></div></div>
-        <div className="ai-header-actions"><span className="ai-demo-tag">DEMO · 모의 분석</span><button onClick={()=>setShowGuide(true)}><Icon name="help" size={16}/> 시연 안내</button><button className="ai-chat-toggle" type="button" onClick={()=>setChatHidden(v=>!v)} aria-expanded={!chatHidden} aria-controls="ulju-chat-panel" title={chatHidden?'AI 채팅 열기':'AI 채팅 숨기기'}><Icon name="spark" size={16}/> {chatHidden?'채팅 열기':'채팅 숨기기'}</button><button onClick={reset}><Icon name="spark" size={16}/> 새 대화</button></div>
+        <div className="ai-header-actions"><span className="ai-demo-tag">DEMO · 모의 분석</span><button onClick={()=>setShowGuide(true)}><Icon name="help" size={16}/> 시연 안내</button><ChangeLab/><button className="ai-chat-toggle" type="button" onClick={()=>setChatHidden(v=>!v)} aria-expanded={!chatHidden} aria-controls="ulju-chat-panel" title={chatHidden?'AI 채팅 열기':'AI 채팅 숨기기'}><Icon name="spark" size={16}/> {chatHidden?'채팅 열기':'채팅 숨기기'}</button><button onClick={reset}><Icon name="spark" size={16}/> 새 대화</button></div>
       </header>
       <main className="ai-layout" ref={layoutRef}>
         <div className="ai-map-stage">
